@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApprenticeTrack — Full Manual Test &amp; Backend-Mapping Guide</title>
+<style>
+  :root { --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --brand:#1d4ed8; --bg:#f8fafc;
+          --g:#065f46; --gbg:#ecfdf5; --a:#92400e; --abg:#fef3c7; --new:#7c3aed; --newbg:#f5f3ff;
+          --r:#991b1b; --rbg:#fef2f2; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; scroll-behavior:smooth; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); margin: 0; font-size: 12px; line-height: 1.5; }
+  .page { padding: 26px 30px; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; color: var(--brand); }
+  h2 { font-size: 17px; margin: 30px 0 8px; padding-bottom: 5px; border-bottom: 2px solid var(--brand); color: #0f172a; }
+  h3 { font-size: 14px; margin: 16px 0 6px; color: #0f172a; }
+  p.sub { color: var(--muted); margin: 0 0 4px; }
+  code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-family: "Consolas", monospace; font-size: 11px; color: #0f172a; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--bg); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  td { font-size: 11.5px; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; white-space:nowrap; }
+  .role { background: #eef2ff; color: #3730a3; }
+  .new { background: var(--newbg); color: var(--new); border: 1px solid #ddd6fe; }
+  .fix { background: var(--gbg); color: var(--g); border: 1px solid #a7f3d0; }
+  .be { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+  .warn { background: var(--abg); color: var(--a); border: 1px solid #fde68a; }
+  .ok { color: var(--g); font-weight:700; }
+  .box { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+  .box.new { background: var(--newbg); border-color: #ddd6fe; }
+  .box.fix { background: var(--gbg); border-color: #a7f3d0; }
+  .box.warn { background: var(--abg); border-color: #fde68a; }
+  ol.steps { margin: 4px 0 4px 0; padding-left: 20px; }
+  ol.steps li { margin: 3px 0; }
+  .expect { color: var(--g); font-weight: 600; }
+  .muted { color: var(--muted); }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 2px 10px; margin: 6px 0; }
+  .kv div:nth-child(odd){ color: var(--muted); }
+  header.cover { padding: 40px 30px 10px; max-width:1100px; margin:0 auto; }
+  .legend span { margin-right: 12px; }
+  .pagebreak { page-break-before: always; }
+  ul.tight { margin: 4px 0; padding-left: 18px; }
+  ul.tight li { margin: 2px 0; }
+  nav.toc { columns: 2; font-size: 12px; }
+  nav.toc a { color: var(--brand); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  .check { width: 22px; text-align:center; }
+  @page { margin: 14mm 12mm; }
+  @media print { h2 { page-break-after: avoid; } table { page-break-inside: auto; } tr { page-break-inside: avoid; } nav.toc{columns:2;} }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <h1>ApprenticeTrack — Full Manual Test &amp; Backend-Mapping Guide</h1>
+  <p class="sub">React 19 + Vite frontend · Spring Cloud microservices behind the API gateway (<code>http://localhost:2004</code>)</p>
+  <p class="sub">Frontend dev server: <code>npm run dev</code> → <code>http://localhost:5173</code> · Gateway base URL set in <code>.env</code> → <code>VITE_API_BASE_URL</code></p>
+  <p class="legend" style="margin-top:10px">
+    <span class="tag new">NEW this session</span>
+    <span class="tag fix">FIXED this session</span>
+    <span class="tag be">BACKEND</span>
+    <span class="tag warn">KNOWN LIMITATION</span>
+    <span class="tag role">Role</span>
+  </p>
+</header>
+
+<div class="page">
+
+<h2 id="toc">Contents</h2>
+<nav class="toc">
+  <p><a href="#changes">0. What changed this session</a></p>
+  <p><a href="#audit">1. Frontend ↔ Backend mapping audit (result)</a></p>
+  <p><a href="#setup">2. Environment setup &amp; smoke test</a></p>
+  <p><a href="#login">3. Login, roles &amp; access control</a></p>
+  <p><a href="#routes">4. Full route map (who sees what)</a></p>
+  <p><a href="#scripts">5. Feature test scripts (step-by-step)</a></p>
+  <p><a href="#endpoints">6. Backend endpoint reference (by service)</a></p>
+  <p><a href="#crosscut">7. Cross-cutting checks</a></p>
+  <p><a href="#limits">8. Known limitations</a></p>
+</nav>
+
+<h2 id="changes">0. What changed this session (test these first)</h2>
+<table>
+  <tr><th>Area</th><th>Change</th><th>Where to see it</th></tr>
+  <tr>
+    <td>Admin · Courses</td>
+    <td><span class="tag fix">FIX</span> <b>Editing a course no longer fails.</b> The update call was omitting the required <code>status</code> field, so the backend rejected every edit with HTTP 400. The edit form now includes a <b>Status</b> field (Active / Discontinued) and sends it.</td>
+    <td>Admin → <b>Courses</b> → <b>Edit</b> on any course → <code>/courses</code></td>
+  </tr>
+  <tr>
+    <td>Trainee · Stipends</td>
+    <td><span class="tag new">NEW</span> <b>Stipend History is now a real page</b> (was a "coming soon" placeholder). Loads the trainee's own disbursements with month, attendance %, amount, status, and a "total disbursed" summary.</td>
+    <td>Trainee → <b>Stipend History</b> → <code>/trainee/stipends</code></td>
+  </tr>
+  <tr>
+    <td>Docs / code hygiene</td>
+    <td><span class="tag fix">FIX</span> Corrected a stale comment in <code>src/api/ojtLogs.js</code> that claimed OJT log submission (AP-17) would 404 — the backend <b>does</b> implement <code>POST/PUT /api/ojt-logs</code>. Removed an unused import (lint).</td>
+    <td>Trainee → <b>OJT Logs</b> submission now confirmed working end-to-end</td>
+  </tr>
+</table>
+<div class="box">
+  <b>Build status:</b> <span class="ok">✓ production build passes</span> (<code>npm run build</code>, 224 modules) · <span class="ok">✓ lint clean</span> apart from 6 pre-existing benign warnings (fast-refresh export hints + one <code>useMemo</code> dependency note in <code>AuthContext</code>).
+</div>
+
+<h2 id="audit">1. Frontend ↔ Backend mapping audit (result)</h2>
+<p class="sub">Every exported call in <code>src/api/*.js</code> was cross-checked against the actual Spring controllers reached through the gateway. Summary: <b>the contract is clean</b> — paths, verbs, path/query params and request bodies line up across all modules. Findings below.</p>
+<table>
+  <tr><th>Frontend module</th><th>Backend controller(s) / service</th><th class="check">Map</th><th>Notes</th></tr>
+  <tr><td><code>auth.js</code> + AuthContext/client</td><td>AuthController — auth-service</td><td class="check ok">✓</td><td><code>login</code>, <code>refresh</code>, <code>forgot-/reset-password</code> all match. 401 → single silent refresh + retry via <code>client.js</code> interceptor.</td></tr>
+  <tr><td><code>users.js</code></td><td>UserController — auth-service</td><td class="check ok">✓</td><td>list/get/create/assessors match. <b>See limitation 8.1</b> re: public register.</td></tr>
+  <tr><td><code>trainees.js</code></td><td>TraineeController — training-service</td><td class="check ok">✓</td><td>list/get/by-user/create/update/delete match. <code>updateTrainee</code> also sends <code>emergencyContact</code> which the update DTO ignores (harmless).</td></tr>
+  <tr><td><code>courses.js</code></td><td>TradeCourseController — training-service</td><td class="check ok">✓</td><td><span class="tag fix">FIXED</span> <code>updateCourse</code> now sends the required <code>status</code> (was the 400 bug).</td></tr>
+  <tr><td><code>batches.js</code></td><td>BatchController — training-service</td><td class="check ok">✓</td><td>create/get/list/update, <code>PATCH /{id}/status</code>, delete all match.</td></tr>
+  <tr><td><code>enrollments.js</code></td><td>EnrollmentController — training-service</td><td class="check ok">✓</td><td>create/get/list + <code>PUT /{id}/status</code>. Roster is derived from list-by-batch.</td></tr>
+  <tr><td><code>assessment.js</code></td><td>TradeTest / CompetencyUnit / CompetencyResult / Reassessment / Result / Assessor controllers — assessment-service</td><td class="check ok">✓</td><td>All 19 calls match (schedule test, units CRUD, bulk results, availability, reassessment, compute/publish).</td></tr>
+  <tr><td><code>testQuestions.js</code></td><td>TestQuestion / TestAttempt controllers — assessment-service</td><td class="check ok">✓</td><td>Backend fully implements questions + attempts + grading. The localStorage fallback in the module only triggers on a genuine "endpoint unavailable" and is harmless when the service is up.</td></tr>
+  <tr><td><code>certificates.js</code></td><td>CertificateController — assessment-service</td><td class="check ok">✓</td><td>list/get/generate/revoke + <code>GET /{id}/download</code> (PDF blob) match.</td></tr>
+  <tr><td><code>employers.js</code>, <code>vacancies.js</code>, <code>placements.js</code></td><td>Employer / Vacancy / Placement controllers — placement-service</td><td class="check ok">✓</td><td>All match. Supervisor phone regex on backend is <code>^[6-9]\d{9}$</code>.</td></tr>
+  <tr><td><code>ojtLogs.js</code></td><td>OJTLogController — ojt-stipend-service</td><td class="check ok">✓</td><td><span class="tag fix">CLARIFIED</span> submission (<code>POST</code>/<code>PUT</code>) <b>and</b> approval both exist. Comment corrected.</td></tr>
+  <tr><td><code>attendance.js</code></td><td>AttendanceController — ojt-stipend-service</td><td class="check ok">✓</td><td>compute/list/approve/bulk-approve match; <code>report</code> &amp; <code>recompute</code> exist on backend (unused by UI).</td></tr>
+  <tr><td><code>stipend.js</code></td><td>StipendController — ojt-stipend-service</td><td class="check ok">✓</td><td>list/calculate/approve/disburse/bulk-approve match. Now also consumed by the new Trainee Stipend page.</td></tr>
+  <tr><td><code>notifications.js</code></td><td>NotificationController — platform-service</td><td class="check ok">✓</td><td>list/unread-count/read/dismiss/mark-all-read match (userID taken from JWT server-side).</td></tr>
+  <tr><td><code>auditLogs.js</code></td><td>AuditLogController — platform-service</td><td class="check ok">✓</td><td>Matches. Backend restricts <code>GET</code> to <code>Admin</code>/<code>VocationalAdmin</code> — the UI only calls it from Admin screens.</td></tr>
+  <tr><td>Dashboard (<code>useDashboard.js</code>)</td><td>DashboardController — platform-service</td><td class="check ok">✓</td><td><code>GET /api/dashboard</code> (role from JWT; <code>employerID</code> honoured for Employer). Supplementary widgets read placements/tests/audit-logs best-effort.</td></tr>
+</table>
+
+<h2 id="setup">2. Environment setup &amp; smoke test</h2>
+<div class="box">
+  <b>Start the backend in order:</b>
+  <ol class="steps">
+    <li><code>config-server</code> → <code>eureka-server</code> → <code>api-gateway</code> (port <b>2004</b>).</li>
+    <li>Domain services: <code>auth-service</code>, <code>training-service</code>, <code>placement-service</code>, <code>assessment-service</code>, <code>ojt-stipend-service</code>, <code>platform-service</code>.</li>
+    <li>Wait until all show <b>UP</b> in Eureka. MySQL must be running (see <code>database/mysql/*.sql</code> for schema + seed).</li>
+  </ol>
+  <b>Start the frontend:</b>
+  <ol class="steps">
+    <li><code>npm install</code> (first time only).</li>
+    <li><code>npm run dev</code> → open <code>http://localhost:5173</code>.</li>
+    <li>Confirm <code>.env</code> → <code>VITE_API_BASE_URL=http://localhost:2004</code>.</li>
+  </ol>
+</div>
+<p class="sub"><b>60-second smoke test:</b> log in → dashboard loads with metric tiles → open the notifications bell → navigate one list page (e.g. Admin → Trainees) → it paginates. If the gateway is down you should see friendly "service unavailable" / Retry states, not a blank screen.</p>
+
+<h2 id="login">3. Login, roles &amp; access control</h2>
+<p class="sub">Roles (exact backend strings): <code>Trainee</code>, <code>Employer</code>, <code>Assessor</code>, <code>PlacementOfficer</code>, <code>StipendAdmin</code>, <code>Admin</code>.</p>
+<table>
+  <tr><th>Route</th><th>Page</th><th>Notes</th></tr>
+  <tr><td><code>/</code></td><td>RootRedirect</td><td>Logged in → role home; else → <code>/login</code></td></tr>
+  <tr><td><code>/login</code></td><td>LoginPage</td><td>Log in as each role to test its area. <code>?reason=session-expired</code> shown after token expiry.</td></tr>
+  <tr><td><code>/register</code></td><td>RegisterPage</td><td>See <b>limitation 8.1</b> — needs an admin-enabled endpoint to actually create the account.</td></tr>
+  <tr><td><code>/forgot-password</code>, <code>/reset-password</code></td><td>Forgot/Reset pages</td><td>Request + consume a reset link (token validated via <code>GET /api/auth/reset-password?token=</code>).</td></tr>
+  <tr><td><code>*</code> (unknown)</td><td>Redirect → <code>/</code></td><td>Fallback</td></tr>
+</table>
+<div class="kv">
+  <div>Role landing pages</div><div><code>Trainee → /trainee</code>, <code>Employer → /employer</code>, <code>Assessor → /assessor</code>, <code>PlacementOfficer → /placement</code>, <code>StipendAdmin → /stipend</code>, <code>Admin → /admin</code></div>
+  <div>Shared (any role)</div><div><code>/notifications</code>, <code>/profile</code>, <code>/soon</code> (generic placeholder)</div>
+  <div>Token handling</div><div>Access + refresh tokens in <code>localStorage</code>; expired access token auto-refreshes once, then retries the original request; unrecoverable → logout + redirect.</div>
+</div>
+<p class="muted"><b>Access-control test (do this for each role):</b> while logged in as one role, type another role's URL (e.g. Trainee visiting <code>/admin</code> or <code>/users</code>). <span class="expect">Expect:</span> <code>ProtectedRoute</code> redirects you away — the page must not render.</p>
+
+<div class="pagebreak"></div>
+<h2 id="routes">4. Full route map (who sees what)</h2>
+
+<h3><span class="tag role">Trainee</span> home <code>/trainee</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page / behaviour</th></tr>
+  <tr><td>Dashboard</td><td><code>/trainee</code></td><td>Metric tiles + quick actions</td></tr>
+  <tr><td>My Progress</td><td><code>/trainee/progress</code></td><td>TraineeProgressPage (competency-unit progress)</td></tr>
+  <tr><td>My Courses</td><td><code>/trainee/courses</code></td><td>List → content <code>/trainee/courses/:courseId</code> (video + units)</td></tr>
+  <tr><td>OJT Logs</td><td><code>/trainee/ojt-logs</code></td><td>Submit daily logs; edit &amp; resubmit rejected ones</td></tr>
+  <tr><td>My Results</td><td><code>/trainee/results</code></td><td>Published trade-test results (tiles → detail)</td></tr>
+  <tr><td>Trade Tests</td><td><code>/trainee/tests</code></td><td>List → write test <code>/trainee/tests/:testId</code></td></tr>
+  <tr><td><span class="tag new">NEW</span> Stipend History</td><td><code>/trainee/stipends</code></td><td><b>Now real</b> — own disbursements table + total paid</td></tr>
+  <tr><td>Certificates</td><td><code>/trainee/certificates</code></td><td>Download issued certificate PDFs</td></tr>
+</table>
+
+<h3><span class="tag role">Assessor</span> home <code>/assessor</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page / behaviour</th></tr>
+  <tr><td>Dashboard</td><td><code>/assessor</code></td><td>Pending results + upcoming tests widgets</td></tr>
+  <tr><td>Trade Tests</td><td><code>/assessor/tests</code></td><td>List; <b>+ Schedule Trade Test</b>; row actions Questions / Enter Results</td></tr>
+  <tr><td>Results Entry</td><td><code>/assessor/tests/:testId</code></td><td>AssessmentEntryPage — record competency results, compute &amp; declare</td></tr>
+  <tr><td>Question Paper</td><td><code>/assessor/tests/:testId/questions</code></td><td>Author MCQ/coding, review + grade submissions</td></tr>
+  <tr><td>Reassessment Tracker</td><td><code>/assessor/reassessments</code></td><td>Failed + absent candidates; schedule reassessment</td></tr>
+</table>
+
+<h3><span class="tag role">StipendAdmin</span> home <code>/stipend</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page / behaviour</th></tr>
+  <tr><td>Dashboard</td><td><code>/stipend</code></td><td>Pending approvals → Review → <code>/attendance</code></td></tr>
+  <tr><td>Attendance Review</td><td><code>/attendance</code></td><td>Compute / approve monthly attendance (AP-19)</td></tr>
+  <tr><td>Stipend Computation / Disbursement Queue</td><td><code>/stipends</code></td><td>Calculate, approve, disburse (both nav items → same page)</td></tr>
+</table>
+
+<h3><span class="tag role">Employer</span> home <code>/employer</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page</th></tr>
+  <tr><td>Dashboard</td><td><code>/employer</code></td><td>Recent placements widget</td></tr>
+  <tr><td>OJT Confirmations</td><td><code>/employer/ojt-logs</code></td><td>Confirm / reject submitted logs</td></tr>
+  <tr><td>Vacancies</td><td><code>/employer/vacancies</code></td><td>Post / edit vacancies</td></tr>
+  <tr><td>Trainee Roster</td><td><code>/employer/roster</code></td><td>Placed apprentices</td></tr>
+  <tr><td>Attendance Summary</td><td><code>/employer/attendance-summary</code></td><td>Monthly attendance view</td></tr>
+</table>
+
+<h3><span class="tag role">PlacementOfficer</span> home <code>/placement</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page</th></tr>
+  <tr><td>Dashboard</td><td><code>/placement</code></td><td>Recent placements</td></tr>
+  <tr><td>Vacancy Board</td><td><code>/vacancies</code></td><td>Shared with Admin</td></tr>
+  <tr><td>Matching Panel / Placement Tracker</td><td><code>/placements</code></td><td>Both items → PlacementListPage</td></tr>
+  <tr><td>Batches</td><td><code>/batches</code></td><td>Shared with Admin</td></tr>
+</table>
+
+<h3><span class="tag role">Admin</span> home <code>/admin</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page</th></tr>
+  <tr><td>Dashboard</td><td><code>/admin</code></td><td>Recent activity (audit) widget</td></tr>
+  <tr><td>Courses / Competency Framework</td><td><code>/courses</code></td><td>CourseManagementPage (both → same page)</td></tr>
+  <tr><td>Batches</td><td><code>/batches</code></td><td>BatchListPage</td></tr>
+  <tr><td>Trainees</td><td><code>/trainees</code></td><td>TraineeListPage</td></tr>
+  <tr><td>Enrollments</td><td><code>/enrollments</code></td><td>EnrollmentListPage</td></tr>
+  <tr><td>Employers</td><td><code>/employers</code></td><td>EmployerListPage</td></tr>
+  <tr><td>Vacancies</td><td><code>/vacancies</code></td><td>VacancyBoardPage</td></tr>
+  <tr><td>Results</td><td><code>/results</code></td><td>ResultListPage (publish)</td></tr>
+  <tr><td>Certificates</td><td><code>/certificates</code></td><td>CertificateListPage (generate / revoke)</td></tr>
+  <tr><td>Audit Logs</td><td><code>/audit-logs</code></td><td>AuditLogPage</td></tr>
+  <tr><td>Assessors</td><td><code>/assessors</code></td><td>AssessorListPage</td></tr>
+  <tr><td>Users</td><td><code>/users</code></td><td>UserManagementPage</td></tr>
+</table>
+
+<div class="pagebreak"></div>
+<h2 id="scripts">5. Feature test scripts (step-by-step)</h2>
+
+<div class="box fix">
+<h3><span class="tag fix">FIX</span> 5.1 Edit a trade course (Admin) — the 400 bug is gone</h3>
+<ol class="steps">
+  <li>Login as <b>Admin</b> → <b>Courses</b> (<code>/courses</code>).</li>
+  <li>Click <b>Edit</b> on any course. <span class="expect">Expect:</span> the form now shows a <b>Status</b> dropdown (Active / Discontinued) pre-set to the course's current status.</li>
+  <li>Change any field (e.g. sector or a weeks value keeping classroom+OJT = total) → <b>Save Changes</b>.</li>
+  <li><span class="expect">Expect:</span> toast "Course updated successfully"; the row reflects the change. <b>Previously this failed silently with "Failed to save course" (HTTP 400 — missing status).</b></li>
+  <li>Edit again, set Status → <b>Discontinued</b> → Save. <span class="expect">Expect:</span> status badge changes; filter by Status = Discontinued shows it.</li>
+  <li>Create a <b>New Course</b> (classroom + OJT weeks must equal total duration). <span class="expect">Expect:</span> created as Active; the create form does <b>not</b> show a Status field (correct — create defaults to Active).</li>
+</ol>
+</div>
+
+<div class="box new">
+<h3><span class="tag new">NEW</span> 5.2 Trainee Stipend History (real data)</h3>
+<p class="muted">Prereq: as StipendAdmin, calculate at least one stipend for a placement whose trainee you can log in as (see 5.6).</p>
+<ol class="steps">
+  <li>Login as that <b>Trainee</b> → sidebar <b>Stipend History</b> → <code>/trainee/stipends</code>.</li>
+  <li><span class="expect">Expect:</span> a table of the trainee's own disbursements: Month/Year, Attendance % (green ≥ 80, red &lt; 80), Stipend Amount (₹), Status badge.</li>
+  <li><span class="expect">Expect:</span> a <b>Total disbursed</b> figure in the header summing only <b>Disbursed</b> rows; a <b>Withheld</b> row shows a ⚠️ with a low-attendance tooltip.</li>
+  <li>Trainee with no disbursements → friendly "You have no stipend records yet." Missing trainee profile → "No trainee profile is linked to your account yet."</li>
+</ol>
+<p class="muted">Backend: <code>GET /api/stipend-disbursements?traineeID=&amp;sort=disbursementID,desc</code> (read-only for the trainee).</p>
+</div>
+
+<div class="box">
+<h3>5.3 Online Trade Test — end-to-end (Assessor + Trainee)</h3>
+<p class="muted">Prereq: a course with competency units + a batch with an enrolled trainee.</p>
+<b>A. Assessor schedules &amp; authors</b>
+<ol class="steps">
+  <li>Assessor → <b>Trade Tests</b> → <b>+ Schedule Trade Test</b> (Course → Batch → future date → Venue ID).</li>
+  <li>Row <b>Questions</b> → <b>+ Add Question</b>: add one <b>Multiple Choice</b> (2–6 options, mark the correct one) and one <b>Coding</b> (language + optional starter code). Edit/Delete both work.</li>
+</ol>
+<b>B. Trainee writes it</b>
+<ol class="steps">
+  <li>Login as the enrolled <b>Trainee</b> → <b>Trade Tests</b> → <b>Start Test</b> → answer MCQ (radio) + coding (textarea) → <b>Submit</b>.</li>
+  <li><span class="expect">Expect:</span> read-only summary; MCQ auto-scored; coding "Awaiting review"; Total = "—". Re-submitting the same test → 409 (blocked).</li>
+</ol>
+<b>C. Assessor grades</b>
+<ol class="steps">
+  <li>Assessor → the test's <b>Questions</b> page → <b>Submissions</b> → <b>Review &amp; Grade</b> → enter coding marks (0..max) → <b>Save Marks</b>.</li>
+  <li><span class="expect">Expect:</span> status → <b>Graded</b>, Total populated; the trainee's attempt view now shows the coding marks + final total.</li>
+</ol>
+<p class="muted">Backend: <code>GET/POST /api/trade-tests/{id}/questions</code>, <code>PUT/DELETE /api/test-questions/{id}</code>, <code>GET/POST /api/trade-tests/{id}/attempts</code>, <code>PUT /api/test-attempts/{id}/grade</code>.</p>
+</div>
+
+<div class="box">
+<h3>5.4 OJT log lifecycle (Trainee → Employer)</h3>
+<ol class="steps">
+  <li>Trainee (with an <b>active placement</b>) → <b>OJT Logs</b> → <b>+ Submit Log</b>: date (today/past), tasks (10–1000 chars), hours (0–24) → submit.</li>
+  <li><span class="expect">Expect:</span> "OJT log submitted"; row status <b>Submitted</b>. (This is AP-17 — confirmed backed by <code>POST /api/ojt-logs</code>.)</li>
+  <li>Login as the <b>Employer</b> → <b>OJT Confirmations</b> → Confirm or Reject (with reason). Bulk-approve several.</li>
+  <li>Back as Trainee: a <b>Rejected</b> log shows the reason + <b>Edit &amp; Resubmit</b> (<code>PUT /api/ojt-logs/{id}</code>).</li>
+</ol>
+</div>
+
+<div class="box">
+<h3>5.5 Reassessment for Failed &amp; Absent (Assessor)</h3>
+<ol class="steps">
+  <li>Run <b>Compute &amp; Declare</b> on a conducted test with ≥1 failed trainee and ≥1 trainee with no marks (Absent).</li>
+  <li><b>Reassessment Tracker</b> → <span class="expect">Expect:</span> both appear as candidates.</li>
+  <li><b>Schedule Reassessment</b> → date ≥ 7 days after the original, assessor ID, venue → Schedule. <span class="expect">Expect:</span> a new linked test; no "not eligible" for the absent trainee.</li>
+</ol>
+</div>
+
+<div class="box">
+<h3>5.6 Attendance → Stipend chain (StipendAdmin)</h3>
+<ol class="steps">
+  <li>Ensure some OJT logs for a placement/month are <b>SupervisorConfirmed</b> (5.4).</li>
+  <li><b>Attendance Review</b> (<code>/attendance</code>) → <b>Compute Attendance</b> (Placement ID, Month, Year). <span class="expect">Expect:</span> row <b>Computed</b>; Days Attended = confirmed logs; % vs 22 working days; Eligible ✓ when ≥ 80%. Re-compute same key → 409 "already computed".</li>
+  <li>Select computed rows → <b>Approve Selected</b> → <b>Approved</b> (only Approved feed disbursement).</li>
+  <li><b>Stipends</b> (<code>/stipends</code>) → <b>Calculate Stipends</b> → Approve → Mark Disbursed. <span class="expect">Expect:</span> status Pending → Approved → Disbursed; low attendance → <b>Withheld</b> ⚠️.</li>
+  <li>Now verify as the trainee (5.2) that the disbursement appears in their Stipend History.</li>
+</ol>
+</div>
+
+<div class="box">
+<h3>5.7 Placement &amp; certificate (Admin / PlacementOfficer)</h3>
+<ol class="steps">
+  <li>Create an <b>Employer</b> → post a <b>Vacancy</b> → create a <b>Placement</b> (trainee + vacancy + employer + supervisor, phone <code>[6-9]xxxxxxxxx</code>).</li>
+  <li>Admin → <b>Results</b>: publish a passed result. Then <b>Certificates</b> → <b>Generate</b> for that trainee+course → <b>Download</b> the PDF. Revoke with a reason and confirm status flips.</li>
+</ol>
+</div>
+
+<div class="pagebreak"></div>
+<h2 id="endpoints">6. Backend endpoint reference (via gateway <code>:2004</code>)</h2>
+<p class="sub">All endpoints require a JWT bearer token unless noted. Lists are Spring <code>Page</code> with <code>page</code>/<code>size</code>/<code>sort</code>.</p>
+
+<h3>auth-service &amp; training-service</h3>
+<table>
+  <tr><th>Method &amp; path</th><th>Purpose</th></tr>
+  <tr><td><code>POST /api/auth/login</code> · <code>POST /api/auth/refresh</code></td><td>Login (returns tokens + profile) / refresh access token</td></tr>
+  <tr><td><code>POST /api/auth/forgot-password</code> · <code>GET|POST /api/auth/reset-password</code></td><td>Password reset (public)</td></tr>
+  <tr><td><code>POST|GET /api/users</code>, <code>GET /api/users/{id}</code>, <code>GET /api/users/assessors</code></td><td>Users (create/list = Admin only); assessor lookup</td></tr>
+  <tr><td><code>GET|POST /api/trainees</code>, <code>/{id}</code>, <code>/by-user/{userId}</code></td><td>Trainee profiles</td></tr>
+  <tr><td><code>GET|POST /api/trade-courses</code>, <code>PUT/DELETE /{id}</code></td><td>Trade courses (PUT requires <code>status</code>)</td></tr>
+  <tr><td><code>GET|POST /api/batches</code>, <code>PUT /{id}</code>, <code>PATCH /{id}/status</code>, <code>DELETE /{id}</code></td><td>Training batches</td></tr>
+  <tr><td><code>GET|POST /api/enrollments</code>, <code>PUT /{id}/status</code></td><td>Course enrolments (+ several trainee/batch helper reads)</td></tr>
+</table>
+
+<h3>assessment-service</h3>
+<table>
+  <tr><th>Method &amp; path</th><th>Purpose</th></tr>
+  <tr><td><code>GET|POST /api/trade-tests</code>, <code>PUT /{id}</code>, <code>PUT /{id}/status</code>, <code>POST /{id}/assign-assessor</code></td><td>Trade tests</td></tr>
+  <tr><td><code>GET|POST /api/trade-tests/{id}/questions</code>, <code>PUT|DELETE /api/test-questions/{id}</code></td><td>Question paper authoring</td></tr>
+  <tr><td><code>GET|POST /api/trade-tests/{id}/attempts</code>, <code>PUT /api/test-attempts/{id}/grade</code></td><td>Trainee attempts + assessor grading</td></tr>
+  <tr><td><code>GET|POST /api/competency-units</code>, <code>PUT|DELETE /{id}</code></td><td>Competency framework</td></tr>
+  <tr><td><code>GET /api/competency-results</code>, <code>POST /api/competency-results[/bulk]</code></td><td>Unit-level results</td></tr>
+  <tr><td><code>POST /api/trade-test-results/compute</code>, <code>GET /api/trade-test-results</code>, <code>PUT /{id}/publish</code>, <code>PUT /bulk-publish</code></td><td>Final results</td></tr>
+  <tr><td><code>GET|POST /api/reassessments</code>, <code>GET /{id}</code>, <code>POST /{id}/recalculate</code>, <code>GET /api/assessors/available</code></td><td>Reassessment + assessor availability</td></tr>
+  <tr><td><code>POST /api/certificates/generate</code>, <code>GET /api/certificates[/{id}]</code>, <code>PUT /{id}/revoke</code>, <code>GET /{id}/download</code></td><td>Certificates (download = PDF)</td></tr>
+</table>
+
+<h3>placement-service · ojt-stipend-service · platform-service</h3>
+<table>
+  <tr><th>Method &amp; path</th><th>Purpose</th></tr>
+  <tr><td><code>GET|POST /api/employers</code>, <code>PUT /{id}</code>, <code>PATCH /{id}/status</code></td><td>Employers</td></tr>
+  <tr><td><code>GET|POST /api/vacancies</code>, <code>PUT /{id}</code>, <code>POST /api/vacancies/expire</code></td><td>Vacancies</td></tr>
+  <tr><td><code>GET|POST /api/placements</code>, <code>GET /{id}</code>, <code>PUT /{id}/status</code></td><td>Placements</td></tr>
+  <tr><td><code>GET|POST /api/ojt-logs</code>, <code>PUT /{id}</code>, <code>PUT /{id}/approve|reject</code>, <code>PUT /bulk-approve</code></td><td>OJT logs (submit + approve)</td></tr>
+  <tr><td><code>POST /api/attendance-summaries/compute</code>, <code>GET</code>, <code>PUT /{id}/approve|recompute</code>, <code>PUT /bulk-approve</code>, <code>GET /report</code></td><td>Attendance (AP-19)</td></tr>
+  <tr><td><code>POST /api/stipend-disbursements/calculate</code>, <code>GET</code>, <code>PUT /{id}/approve|disburse</code>, <code>PUT /bulk-approve</code></td><td>Stipends (AP-23)</td></tr>
+  <tr><td><code>GET /api/notifications</code>, <code>/unread-count</code>, <code>PUT /{id}/read|dismiss</code>, <code>PUT /mark-all-read</code></td><td>Notifications</td></tr>
+  <tr><td><code>GET /api/audit-logs</code> (Admin), <code>GET /api/dashboard</code></td><td>Audit trail + role dashboard metrics</td></tr>
+</table>
+
+<h2 id="crosscut">7. Cross-cutting checks</h2>
+<ul class="tight">
+  <li><b>Breadcrumbs</b> update per page (top of content), including nested test/question/write-test crumbs.</li>
+  <li><b>Notifications bell</b> polls the unread count every <code>VITE_NOTIFICATION_POLL_MS</code> (30 s); mark-read / dismiss / mark-all-read update it.</li>
+  <li><b>Role isolation:</b> manually type another role's URL → redirect, not render.</li>
+  <li><b>Empty / error / loading states:</b> every list shows a spinner, then either data, a friendly empty message, or an error + <b>Retry</b>.</li>
+  <li><b>Pagination &amp; filters</b> on all list pages; client-side search/date filters where the backend lacks the param (noted in-page).</li>
+  <li><b>Session expiry:</b> let the access token expire (or clear it) mid-session → next call silently refreshes; if the refresh token is also gone → redirect to <code>/login?reason=session-expired</code>.</li>
+  <li><b>CSV export</b> on Stipends (and other list pages that offer it).</li>
+</ul>
+
+<h2 id="limits">8. Known limitations (not bugs in the frontend)</h2>
+<div class="box warn">
+  <b>8.1 <span class="tag warn">KNOWN LIMITATION</span> Public self-registration.</b>
+  The Register page posts to <code>POST /api/users</code>, but that endpoint is restricted to <code>Admin</code> on the backend (there is no anonymous "sign-up" endpoint). An anonymous submission returns <b>403</b>, which the page reports as <i>"Public registration is not enabled. Please contact your administrator."</i> To actually create users, an Admin uses <b>Users → + New User</b>, or the backend must expose a public registration endpoint. <span class="muted">This is a backend contract gap, left as-is because the frontend already degrades gracefully; flagging it here so testers don't file it as a UI defect.</span>
+</div>
+<div class="box warn">
+  <b>8.2 Online-test localStorage fallback.</b> <code>testQuestions.js</code> keeps a per-browser localStorage fallback for question/attempt calls that only activates if those endpoints are unreachable. With the assessment-service up, real endpoints are used. If you ever see test data that doesn't cross machines, the service was down and the fallback engaged — restart it and re-author.
+</div>
+<div class="box warn">
+  <b>8.3 Trainee update sends an extra field.</b> <code>updateTrainee</code> includes <code>emergencyContact</code>, which the backend <code>TraineeUpdateRequestDTO</code> does not read. Harmless (ignored by Jackson); noted for completeness.
+</div>
+
+<p class="muted" style="margin-top:20px">Generated for manual QA of the ApprenticeTrack frontend against the Spring Cloud backend. This session: fixed course editing (missing <code>status</code>), implemented the Trainee Stipend History page, corrected a stale API comment, and removed an unused import. Full frontend↔backend mapping verified — see section 1.</p>
+
+</div>
+</body>
+</html>

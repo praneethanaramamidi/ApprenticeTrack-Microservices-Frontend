@@ -1,0 +1,115 @@
+/* Online trade-test question paper + attempt styles (assessor authoring,
+   trainee test-taking, submission review). Layout primitives such as
+   .back-link / .entry-bar / .mode-toggle are shared from AssessmentEntryPage.css. */
+
+.q-total { margin: 0 0 0.75rem; font-size: 0.85rem; }
+
+.q-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.q-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+}
+.q-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.q-card__num { font-weight: 700; color: var(--text); }
+.q-card__marks { font-size: 0.8rem; color: var(--text-muted); }
+.q-card__actions { margin-left: auto; display: flex; gap: 0.4rem; }
+.q-card__text { margin: 0 0 0.6rem; white-space: pre-wrap; }
+.q-card__lang { font-size: 0.85rem; color: var(--text-muted); margin: 0; }
+
+.q-card__options {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.q-card__options li {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+}
+.q-card__options li.is-correct { color: #065f46; background: #ecfdf5; font-weight: 600; }
+.q-card__options li.is-wrong { color: var(--danger-strong); background: var(--danger-bg); }
+
+/* Authoring: option editor rows */
+.q-options {
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.q-option-row { display: flex; align-items: center; gap: 0.5rem; }
+.q-option-radio { flex: none; width: 1.1rem; height: 1.1rem; }
+.q-option-input { flex: 1; }
+
+/* Test-taking: answer selection */
+.q-answer-options {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.q-answer-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.92rem;
+}
+.q-answer-option:hover { background: var(--surface-muted); }
+
+.code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.code-block {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  margin: 0.4rem 0 0.6rem;
+  white-space: pre-wrap;
+}
+
+.grade-field { margin-top: 0.6rem; max-width: 220px; }
+
+.attempt-scores { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+.stat-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.9rem 1.1rem;
+  min-width: 180px;
+}
+.stat-tile__label { display: block; font-size: 0.8rem; color: var(--text-muted); }
+.stat-tile__value { display: block; font-size: 1.5rem; font-weight: 700; margin-top: 0.2rem; }

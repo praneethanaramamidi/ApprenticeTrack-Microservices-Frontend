@@ -1,0 +1,6 @@
+/* Trainee list page — layout tweaks. Shared table/toolbar/modal styles live in
+   src/styles/ui.css (loaded globally). */
+
+.page__heading .btn {
+  align-self: flex-end;
+}

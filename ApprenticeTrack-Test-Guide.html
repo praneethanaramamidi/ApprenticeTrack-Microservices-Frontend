@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ApprenticeTrack — Manual Testing & Routing Guide</title>
+<style>
+  :root { --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --brand:#1d4ed8; --bg:#f8fafc;
+          --g:#065f46; --gbg:#ecfdf5; --a:#92400e; --abg:#fef3c7; --new:#7c3aed; --newbg:#f5f3ff; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); margin: 0; font-size: 12px; line-height: 1.5; }
+  .page { padding: 26px 30px; }
+  h1 { font-size: 26px; margin: 0 0 4px; color: var(--brand); }
+  h2 { font-size: 17px; margin: 26px 0 8px; padding-bottom: 5px; border-bottom: 2px solid var(--brand); color: #0f172a; }
+  h3 { font-size: 14px; margin: 16px 0 6px; color: #0f172a; }
+  p.sub { color: var(--muted); margin: 0 0 4px; }
+  code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-family: "Consolas", monospace; font-size: 11px; color: #0f172a; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--bg); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  td { font-size: 11.5px; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; }
+  .role { background: #eef2ff; color: #3730a3; }
+  .new { background: var(--newbg); color: var(--new); border: 1px solid #ddd6fe; }
+  .fix { background: var(--gbg); color: var(--g); border: 1px solid #a7f3d0; }
+  .be { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+  .box { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+  .box.new { background: var(--newbg); border-color: #ddd6fe; }
+  .box.fix { background: var(--gbg); border-color: #a7f3d0; }
+  ol.steps { margin: 4px 0 4px 0; padding-left: 20px; }
+  ol.steps li { margin: 3px 0; }
+  .expect { color: var(--g); font-weight: 600; }
+  .muted { color: var(--muted); }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 2px 10px; margin: 6px 0; }
+  .kv div:nth-child(odd){ color: var(--muted); }
+  header.cover { padding: 40px 30px 10px; }
+  .legend span { margin-right: 12px; }
+  .pagebreak { page-break-before: always; }
+  ul.tight { margin: 4px 0; padding-left: 18px; }
+  ul.tight li { margin: 2px 0; }
+  @page { margin: 14mm 12mm; }
+  @media print { h2 { page-break-after: avoid; } table { page-break-inside: auto; } tr { page-break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <h1>ApprenticeTrack — Manual Testing &amp; Routing Guide</h1>
+  <p class="sub">React 19 + Vite frontend · Spring Boot microservices via API gateway (<code>http://localhost:2004</code>)</p>
+  <p class="sub">Frontend dev server: <code>npm run dev</code> → usually <code>http://localhost:5173</code></p>
+  <p class="legend" style="margin-top:10px">
+    <span class="tag new">NEW this session</span>
+    <span class="tag fix">FIXED this session</span>
+    <span class="tag be">BACKEND</span>
+    <span class="tag role">Role</span>
+  </p>
+</header>
+
+<div class="page">
+
+<h2>0. What changed this session (test these first)</h2>
+<table>
+  <tr><th>Area</th><th>Change</th><th>Where to see it</th></tr>
+  <tr><td>Trainee</td><td><span class="tag new">NEW</span> Stipend History placeholder page</td><td>Trainee → <b>Stipend History</b> nav → <code>/trainee/stipends</code></td></tr>
+  <tr><td>Assessor dashboard</td><td><span class="tag fix">FIX</span> "Pending Results → Enter Results" now navigates</td><td>Assessor dashboard widget → goes to <code>/assessor/tests</code></td></tr>
+  <tr><td>Assessor</td><td><span class="tag new">NEW</span> Schedule Trade Test (create) + API</td><td><code>/assessor/tests</code> → <b>+ Schedule Trade Test</b></td></tr>
+  <tr><td>Assessor + Trainee</td><td><span class="tag new">NEW</span> Online tests: MCQ + coding authoring, trainee attempts, manual grading</td><td>Assessor <code>/assessor/tests/:id/questions</code>; Trainee <code>/trainee/tests</code></td></tr>
+  <tr><td>Assessor</td><td><span class="tag fix">FIX</span> Reassessment now schedulable for <b>Failed AND Absent</b></td><td><code>/assessor/reassessments</code> <span class="tag be">BACKEND</span></td></tr>
+  <tr><td>Stipend dashboard</td><td><span class="tag fix">FIX</span> "Pending Approvals → Review" now navigates</td><td>Stipend dashboard widget → goes to <code>/attendance</code></td></tr>
+  <tr><td>Stipend</td><td><span class="tag new">NEW</span> AP-19 Attendance API implemented</td><td><code>/attendance</code> (Attendance Review) <span class="tag be">BACKEND</span></td></tr>
+</table>
+<div class="box">
+  <b>Before you start (backend):</b>
+  <ul class="tight">
+    <li>Start infra in order: <code>config-server</code> → <code>eureka-server</code> → <code>api-gateway</code> → domain services (<code>auth</code>, <code>training</code>, <code>placement</code>, <code>assessment</code>, <code>ojt-stipend</code>, <code>platform</code>).</li>
+    <li>Rebuild &amp; restart <b>assessment-service</b>, <b>ojt-stipend-service</b>, and <b>api-gateway</b> (they changed). <code>ddl-auto=update</code> auto-creates new tables/columns.</li>
+    <li>New tables created automatically: <code>test_questions</code>, <code>test_question_options</code>, <code>test_attempts</code>, <code>test_attempt_answers</code>; new columns on <code>ojt_attendance_summaries</code>.</li>
+  </ul>
+</div>
+
+<h2>1. Login &amp; role landing</h2>
+<p class="sub">Roles (exact backend strings): <code>Trainee</code>, <code>Employer</code>, <code>Assessor</code>, <code>PlacementOfficer</code>, <code>StipendAdmin</code>, <code>Admin</code>.</p>
+<table>
+  <tr><th>Route</th><th>Page</th><th>Notes</th></tr>
+  <tr><td><code>/</code></td><td>RootRedirect</td><td>If logged in → role home; else → <code>/login</code></td></tr>
+  <tr><td><code>/login</code></td><td>LoginPage</td><td>Log in as each role to test its area</td></tr>
+  <tr><td><code>/register</code></td><td>RegisterPage</td><td>Self-registration</td></tr>
+  <tr><td><code>/forgot-password</code></td><td>ForgotPasswordPage</td><td>Request reset link</td></tr>
+  <tr><td><code>/reset-password</code></td><td>ResetPasswordPage</td><td>Reached from reset link</td></tr>
+  <tr><td><code>*</code> (unknown)</td><td>Redirect → <code>/</code></td><td>Fallback</td></tr>
+</table>
+<div class="kv">
+  <div>Role landing pages</div><div><code>Trainee → /trainee</code>, <code>Employer → /employer</code>, <code>Assessor → /assessor</code>, <code>PlacementOfficer → /placement</code>, <code>StipendAdmin → /stipend</code>, <code>Admin → /admin</code></div>
+  <div>Shared (any role)</div><div><code>/notifications</code>, <code>/profile</code>, <code>/soon</code> (generic "coming soon")</div>
+</div>
+
+<h2>2. Full route map (who sees what)</h2>
+
+<h3><span class="tag role">Trainee</span> home <code>/trainee</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page / behavior</th></tr>
+  <tr><td>Dashboard</td><td><code>/trainee</code></td><td>DashboardPage (widgets + quick actions)</td></tr>
+  <tr><td>My Progress</td><td><code>/trainee/progress</code></td><td>TraineeProgressPage</td></tr>
+  <tr><td>My Courses</td><td><code>/trainee/courses</code></td><td>TraineeCoursesPage → course content <code>/trainee/courses/:courseId</code></td></tr>
+  <tr><td>OJT Logs</td><td><code>/trainee/ojt-logs</code></td><td>TraineeOjtLogPage (submit daily logs)</td></tr>
+  <tr><td>My Results</td><td><code>/trainee/results</code></td><td>TraineeResultsPage (published trade-test results)</td></tr>
+  <tr><td><span class="tag new">NEW</span> Trade Tests</td><td><code>/trainee/tests</code></td><td>TraineeTestListPage → write test <code>/trainee/tests/:testId</code></td></tr>
+  <tr><td><span class="tag new">NEW</span> Stipend History</td><td><code>/trainee/stipends</code></td><td>TraineeStipendPage (placeholder — "coming soon")</td></tr>
+  <tr><td>Certificates</td><td><code>/trainee/certificates</code></td><td>TraineeCertificatesPage (download PDFs)</td></tr>
+</table>
+
+<h3><span class="tag role">Assessor</span> home <code>/assessor</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page / behavior</th></tr>
+  <tr><td>Dashboard</td><td><code>/assessor</code></td><td>DashboardPage. <span class="tag fix">FIX</span> "Pending Results" card → <b>Enter Results</b> → <code>/assessor/tests</code></td></tr>
+  <tr><td>Trade Tests</td><td><code>/assessor/tests</code></td><td>AssessorTestListPage. <span class="tag new">NEW</span> <b>+ Schedule Trade Test</b>; row actions: <b>Questions</b>, <b>Enter Results</b></td></tr>
+  <tr><td>Results Entry</td><td><code>/assessor/tests</code></td><td>(same list) → pick a test → AssessmentEntryPage <code>/assessor/tests/:testId</code></td></tr>
+  <tr><td><span class="tag new">NEW</span> (via test)</td><td><code>/assessor/tests/:testId/questions</code></td><td>TestQuestionsPage — author MCQ/coding + review submissions</td></tr>
+  <tr><td>Reassessment Tracker</td><td><code>/assessor/reassessments</code></td><td>ReassessmentTrackerPage. <span class="tag fix">FIX</span> failed + absent both listed/schedulable</td></tr>
+</table>
+
+<h3><span class="tag role">StipendAdmin</span> home <code>/stipend</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page / behavior</th></tr>
+  <tr><td>Dashboard</td><td><code>/stipend</code></td><td>DashboardPage. <span class="tag fix">FIX</span> "Pending Approvals" card → <b>Review</b> → <code>/attendance</code></td></tr>
+  <tr><td>Attendance Review</td><td><code>/attendance</code></td><td>AttendanceListPage <span class="tag new">NEW backend AP-19</span> — compute/approve monthly attendance</td></tr>
+  <tr><td>Stipend Computation</td><td><code>/stipends</code></td><td>StipendListPage</td></tr>
+  <tr><td>Disbursement Queue</td><td><code>/stipends</code></td><td>(same list) StipendListPage</td></tr>
+</table>
+
+<h3><span class="tag role">Employer</span> home <code>/employer</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page</th></tr>
+  <tr><td>Dashboard</td><td><code>/employer</code></td><td>DashboardPage</td></tr>
+  <tr><td>OJT Confirmations</td><td><code>/employer/ojt-logs</code></td><td>SupervisorOjtLogPage (confirm/reject logs)</td></tr>
+  <tr><td>Vacancies</td><td><code>/employer/vacancies</code></td><td>EmployerVacancyPage</td></tr>
+  <tr><td>Trainee Roster</td><td><code>/employer/roster</code></td><td>EmployerRosterPage</td></tr>
+  <tr><td>Attendance Summary</td><td><code>/employer/attendance-summary</code></td><td>EmployerAttendancePage</td></tr>
+</table>
+
+<h3><span class="tag role">PlacementOfficer</span> home <code>/placement</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page</th></tr>
+  <tr><td>Dashboard</td><td><code>/placement</code></td><td>DashboardPage</td></tr>
+  <tr><td>Vacancy Board</td><td><code>/vacancies</code></td><td>VacancyBoardPage (shared with Admin)</td></tr>
+  <tr><td>Matching Panel / Placement Tracker</td><td><code>/placements</code></td><td>PlacementListPage (both items → same page)</td></tr>
+  <tr><td>Batches</td><td><code>/batches</code></td><td>BatchListPage (shared with Admin)</td></tr>
+</table>
+
+<h3><span class="tag role">Admin</span> home <code>/admin</code></h3>
+<table>
+  <tr><th>Sidebar item</th><th>Route</th><th>Page</th></tr>
+  <tr><td>Dashboard</td><td><code>/admin</code></td><td>DashboardPage</td></tr>
+  <tr><td>Courses / Competency Framework</td><td><code>/courses</code></td><td>CourseManagementPage (both items → same page)</td></tr>
+  <tr><td>Batches</td><td><code>/batches</code></td><td>BatchListPage</td></tr>
+  <tr><td>Trainees</td><td><code>/trainees</code></td><td>TraineeListPage</td></tr>
+  <tr><td>Enrollments</td><td><code>/enrollments</code></td><td>EnrollmentListPage</td></tr>
+  <tr><td>Employers</td><td><code>/employers</code></td><td>EmployerListPage</td></tr>
+  <tr><td>Vacancies</td><td><code>/vacancies</code></td><td>VacancyBoardPage</td></tr>
+  <tr><td>Results</td><td><code>/results</code></td><td>ResultListPage</td></tr>
+  <tr><td>Certificates</td><td><code>/certificates</code></td><td>CertificateListPage</td></tr>
+  <tr><td>Audit Logs</td><td><code>/audit-logs</code></td><td>AuditLogPage</td></tr>
+  <tr><td>Assessors</td><td><code>/assessors</code></td><td>AssessorListPage</td></tr>
+  <tr><td>Users</td><td><code>/users</code></td><td>UserManagementPage</td></tr>
+</table>
+<p class="muted">Access control: routes are wrapped in <code>ProtectedRoute</code>. Visiting a route your role can't access (e.g. Trainee → <code>/admin</code>) redirects away. Test this too.</p>
+
+<div class="pagebreak"></div>
+<h2>3. Feature test scripts (step-by-step)</h2>
+
+<div class="box new">
+<h3><span class="tag new">NEW</span> 3.1 Online Trade Test — end-to-end (Assessor + Trainee)</h3>
+<p class="muted">Prereq: a course with competency units and a batch with at least one enrolled trainee (set up as Admin).</p>
+<b>A. Assessor schedules a test</b>
+<ol class="steps">
+  <li>Login as <b>Assessor</b> → <b>Trade Tests</b> (<code>/assessor/tests</code>).</li>
+  <li>Click <b>+ Schedule Trade Test</b> → choose Course → Batch (auto-loads) → future Test Date → Venue ID → <b>Schedule Test</b>.</li>
+  <li><span class="expect">Expect:</span> toast "Trade test scheduled"; you land on the test's entry screen; the test appears in the list as <b>Scheduled</b>.</li>
+</ol>
+<b>B. Assessor authors the question paper</b>
+<ol class="steps">
+  <li>On <code>/assessor/tests</code>, click <b>Questions</b> on the test row (or <b>Question Paper</b> from the entry screen) → <code>/assessor/tests/:id/questions</code>.</li>
+  <li><b>+ Add Question</b> → type <b>Multiple Choice</b>: enter text, marks, 2–6 options, tick the correct one → <b>Add Question</b>.</li>
+  <li>Add another, type <b>Coding</b>: text, marks, language, optional starter code → <b>Add Question</b>.</li>
+  <li><span class="expect">Expect:</span> both appear in the list with total-marks line; Edit and Delete work.</li>
+</ol>
+<b>C. Trainee writes the test</b>
+<ol class="steps">
+  <li>Login as a <b>Trainee</b> in that batch → <b>Trade Tests</b> (<code>/trainee/tests</code>).</li>
+  <li>The test shows with "Not submitted" → click <b>Start Test</b>.</li>
+  <li>Answer the MCQ (radio) and the coding question (text area) → <b>Submit Test</b> → confirm.</li>
+  <li><span class="expect">Expect:</span> toast "Test submitted"; page shows read-only summary with <b>Auto (MCQ)</b> score; coding shows "Awaiting review"; Total = "—" (pending).</li>
+</ol>
+<b>D. Assessor grades &amp; verifies</b>
+<ol class="steps">
+  <li>Back as <b>Assessor</b> → the test's <b>Questions</b> page → <b>Submissions</b> tab.</li>
+  <li>Row shows the trainee, Auto (MCQ) score, status <b>Submitted</b> → <b>Review &amp; Grade</b>.</li>
+  <li>MCQ shows correct/incorrect; enter marks (0..max) for the coding answer → <b>Save Marks</b>.</li>
+  <li><span class="expect">Expect:</span> status → <b>Graded</b>, Total populated. Trainee's <code>/trainee/tests/:id</code> now shows the coding marks and final total.</li>
+</ol>
+<p class="muted">Backend <span class="tag be">assessment-service</span>: <code>GET/POST /api/trade-tests/{id}/questions</code>, <code>PUT/DELETE /api/test-questions/{id}</code>, <code>GET/POST /api/trade-tests/{id}/attempts</code>, <code>PUT /api/test-attempts/{id}/grade</code>. MCQ auto-graded; one attempt per trainee (re-submit → 409).</p>
+</div>
+
+<div class="box fix">
+<h3><span class="tag fix">FIX</span> 3.2 Reassessment for Failed &amp; Absent</h3>
+<ol class="steps">
+  <li>As Assessor, run <b>Compute &amp; Declare</b> on a conducted test where at least one trainee failed a unit and at least one trainee has <b>no</b> marks entered (Absent).</li>
+  <li>Go to <b>Reassessment Tracker</b> (<code>/assessor/reassessments</code>).</li>
+  <li><span class="expect">Expect:</span> both the failed trainee <b>and</b> the absent trainee appear as candidates.</li>
+  <li><b>Schedule Reassessment</b> → date ≥ 7 days after original, assessor ID, venue → <b>Schedule</b>.</li>
+  <li><span class="expect">Expect:</span> "Reassessment scheduled"; a new linked test is created; no "not eligible" error for the absent trainee.</li>
+</ol>
+<p class="muted"><b>Note:</b> attendance/results computed <i>before</i> the fix won't retro-flag — re-run Compute &amp; Declare to surface previously-absent trainees.</p>
+</div>
+
+<div class="box new">
+<h3><span class="tag new">NEW</span> 3.3 Attendance Review (AP-19) &amp; approval (StipendAdmin)</h3>
+<p class="muted">Prereq: a placement with some OJT logs in a month marked <b>SupervisorConfirmed</b> (Employer confirms them under OJT Confirmations).</p>
+<ol class="steps">
+  <li>Login as <b>StipendAdmin</b> → from dashboard click <b>Pending Approvals → Review</b> (or sidebar <b>Attendance Review</b>) → <code>/attendance</code>.</li>
+  <li><span class="expect">Expect:</span> the page loads (no "API not available" error) with the summaries table + status column.</li>
+  <li>Click <b>Compute Attendance</b> → enter Placement ID, Month, Year → <b>Compute</b>.</li>
+  <li><span class="expect">Expect:</span> a row appears, status <b>Computed</b>. Days Attended = count of SupervisorConfirmed logs that month; Working Days = 22 (default); % = attended/22×100; Stipend Eligible ✓ when % ≥ 80.</li>
+  <li>Re-compute the same Placement+Month+Year → <span class="expect">Expect:</span> toast "already computed" (backend 409).</li>
+  <li>Filter by Month/Year/Status/Stipend Eligible and by <b>Trainee ID</b> (search box) → list narrows.</li>
+  <li>Select computed rows → <b>Approve Selected</b> (or row <b>Approve</b>) → <span class="expect">Expect:</span> status → <b>Approved</b>.</li>
+  <li>Click a trainee → detail modal shows the daily OJT log breakdown for that month.</li>
+</ol>
+<p class="muted">Backend <span class="tag be">ojt-stipend-service</span>: <code>POST /api/attendance-summaries/compute</code>, <code>GET /api/attendance-summaries</code> (filters: traineeID, placementID, month, year, stipendEligible, status), <code>PUT /{id}/approve</code>, <code>PUT /{id}/recompute</code>, <code>PUT /bulk-approve</code>, <code>GET /report?month&amp;year</code>. Only <b>Approved</b> summaries feed stipend disbursement. Config: <code>attendance.working-days-per-month=22</code>, <code>attendance.eligibility-threshold-percent=80</code>.</p>
+</div>
+
+<div class="box fix">
+<h3><span class="tag fix">FIX</span> 3.4 Dashboard action buttons</h3>
+<ul class="tight">
+  <li><b>Assessor</b> dashboard → "Pending Results" card → <b>Enter Results</b> → <span class="expect">lands on</span> <code>/assessor/tests</code> (previously showed "coming soon").</li>
+  <li><b>StipendAdmin</b> dashboard → "Pending Approvals" card → <b>Review</b> → <span class="expect">lands on</span> <code>/attendance</code> (previously showed "coming soon").</li>
+</ul>
+</div>
+
+<div class="box new">
+<h3><span class="tag new">NEW</span> 3.5 Trainee Stipend History placeholder</h3>
+<ol class="steps">
+  <li>Login as <b>Trainee</b> → sidebar <b>Stipend History</b> → <code>/trainee/stipends</code>.</li>
+  <li><span class="expect">Expect:</span> a proper page with heading + "Your stipend history is coming soon." (no longer the generic <code>/soon</code> placeholder).</li>
+</ol>
+</div>
+
+<h2>4. Backend endpoint quick reference (new/changed)</h2>
+<table>
+  <tr><th>Method &amp; path (via gateway <code>:2004</code>)</th><th>Service</th><th>Purpose</th></tr>
+  <tr><td><code>POST /api/trade-tests</code></td><td>assessment</td><td>Create/schedule a trade test</td></tr>
+  <tr><td><code>GET/POST /api/trade-tests/{id}/questions</code></td><td>assessment</td><td>List / add question paper items</td></tr>
+  <tr><td><code>PUT/DELETE /api/test-questions/{id}</code></td><td>assessment</td><td>Edit / delete a question</td></tr>
+  <tr><td><code>GET/POST /api/trade-tests/{id}/attempts</code></td><td>assessment</td><td>List attempts / submit an attempt (<code>?traineeID=</code> for own)</td></tr>
+  <tr><td><code>PUT /api/test-attempts/{id}/grade</code></td><td>assessment</td><td>Assessor records coding marks</td></tr>
+  <tr><td><code>POST /api/attendance-summaries/compute</code></td><td>ojt-stipend</td><td>Compute monthly attendance (409 if duplicate)</td></tr>
+  <tr><td><code>GET /api/attendance-summaries</code></td><td>ojt-stipend</td><td>List/filter summaries</td></tr>
+  <tr><td><code>PUT /api/attendance-summaries/{id}/approve</code></td><td>ojt-stipend</td><td>Computed → Approved</td></tr>
+  <tr><td><code>PUT /api/attendance-summaries/{id}/recompute</code></td><td>ojt-stipend</td><td>Recompute a non-approved summary</td></tr>
+  <tr><td><code>PUT /api/attendance-summaries/bulk-approve</code></td><td>ojt-stipend</td><td>Approve many</td></tr>
+  <tr><td><code>GET /api/attendance-summaries/report?month&amp;year</code></td><td>ojt-stipend</td><td>Monthly trainee-wise report</td></tr>
+</table>
+
+<h2>5. Cross-cutting checks</h2>
+<ul class="tight">
+  <li><b>Breadcrumbs</b> update per page (top of content). New: "Question Paper", "My Trade Tests → Write Test", "Stipend History".</li>
+  <li><b>Notifications bell</b> and <code>/notifications</code>; <b>Profile</b> at <code>/profile</code>.</li>
+  <li><b>Role isolation:</b> manually type another role's URL — should redirect, not render.</li>
+  <li><b>Empty/error states:</b> pages show a friendly message + Retry when the backend is down or returns no data.</li>
+  <li><b>Pagination &amp; filters</b> on list pages (Trade Tests, Attendance, Reassessment, etc.).</li>
+</ul>
+
+<p class="muted" style="margin-top:20px">Generated for manual QA of the ApprenticeTrack frontend + assessment-service &amp; ojt-stipend-service changes.</p>
+
+</div>
+</body>
+</html>

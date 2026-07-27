@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApprenticeTrack — Project Guide &amp; Component Reference</title>
+<style>
+  :root { --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --brand:#1d4ed8; --bg:#f8fafc; --code:#0f172a;
+          --g:#065f46; --gbg:#ecfdf5; --new:#7c3aed; --newbg:#f5f3ff; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { font-family:"Segoe UI",Arial,sans-serif; color:var(--ink); margin:0; font-size:13px; line-height:1.55; background:#fff; }
+  .page { max-width:1080px; margin:0 auto; padding:28px 32px; }
+  h1 { font-size:28px; color:var(--brand); margin:0 0 4px; }
+  h2 { font-size:19px; margin:34px 0 10px; padding-bottom:6px; border-bottom:2px solid var(--brand); color:#0f172a; }
+  h3 { font-size:15px; margin:20px 0 6px; color:#0f172a; }
+  p.sub { color:var(--muted); margin:2px 0; }
+  code { background:#f1f5f9; padding:1px 5px; border-radius:4px; font-family:Consolas,monospace; font-size:12px; color:var(--code); }
+  table { width:100%; border-collapse:collapse; margin:10px 0; }
+  th,td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; font-size:12px; }
+  th { background:var(--bg); text-transform:uppercase; letter-spacing:.03em; font-size:11px; color:var(--muted); }
+  .tag { display:inline-block; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:600; white-space:nowrap; }
+  .role { background:#eef2ff; color:#3730a3; }
+  .new { background:var(--newbg); color:var(--new); border:1px solid #ddd6fe; }
+  .be { background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; }
+  .box { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px 16px; margin:10px 0; }
+  .box.new { background:var(--newbg); border-color:#ddd6fe; }
+  nav.toc { columns:2; font-size:12.5px; margin:8px 0 0; }
+  nav.toc a { color:var(--brand); text-decoration:none; display:block; margin:2px 0; }
+  ul.tight { margin:6px 0; padding-left:18px; } ul.tight li { margin:3px 0; }
+  .lead { font-size:14px; }
+  @media print { nav.toc{columns:2;} h2{page-break-after:avoid;} tr{page-break-inside:avoid;} }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>ApprenticeTrack — Project Guide &amp; Component Reference</h1>
+<p class="sub lead">A vocational apprenticeship management platform: enrol trainees on trade courses, place them with employers for On-the-Job Training (OJT), track attendance &amp; stipends, assess them via trade tests, and issue certificates.</p>
+<p class="sub">Frontend: <b>React 19 + Vite</b> · Backend: <b>Spring Cloud microservices</b> behind an API gateway (<code>http://localhost:2004</code>) · DB: <b>MySQL</b></p>
+
+<h2 id="toc">Contents</h2>
+<nav class="toc">
+  <a href="#overview">1. What the project does</a>
+  <a href="#arch">2. Architecture &amp; tech stack</a>
+  <a href="#run">3. How to run it</a>
+  <a href="#roles">4. Roles &amp; access control</a>
+  <a href="#lifecycle">5. The apprenticeship lifecycle</a>
+  <a href="#fe-foundation">6. Frontend — foundation pieces</a>
+  <a href="#fe-shared">7. Frontend — shared UI components</a>
+  <a href="#fe-admin">8. Modules — Admin</a>
+  <a href="#fe-trainee">9. Modules — Trainee</a>
+  <a href="#fe-employer">10. Modules — Employer</a>
+  <a href="#fe-assessor">11. Modules — Assessor</a>
+  <a href="#fe-placement">12. Modules — Placement Officer</a>
+  <a href="#fe-stipend">13. Modules — Stipend Admin</a>
+  <a href="#api">14. API layer (frontend → backend)</a>
+  <a href="#services">15. Backend services &amp; endpoints</a>
+  <a href="#changes">16. Notable design points</a>
+</nav>
+
+<h2 id="overview">1. What the project does</h2>
+<p>ApprenticeTrack digitises the full journey of a vocational apprentice. An institute administrator sets up <b>trade courses</b> and <b>batches</b>, enrols <b>trainees</b>, and registers <b>employers</b>. A <b>placement officer</b> matches trainees to employer <b>vacancies</b>, creating a <b>placement</b> where OJT begins. The trainee logs daily <b>OJT work</b>, the employer <b>confirms</b> it, and a <b>stipend administrator</b> computes monthly <b>attendance</b> and pays a <b>stipend</b>. An <b>assessor</b> conducts <b>trade tests</b>, records pass/fail results, and schedules <b>reassessments</b> for those who fail. On passing, the admin issues a <b>trade certificate</b>. Everything is role-based, audited, and surfaced through <b>notifications</b>.</p>
+
+<h2 id="arch">2. Architecture &amp; tech stack</h2>
+<p class="sub">The browser only ever talks to the <b>API gateway</b> on port <code>2004</code>; the gateway validates the JWT and routes to the right service.</p>
+<table>
+  <tr><th>Service</th><th>Port</th><th>Responsibility</th><th>Gateway path prefix(es)</th></tr>
+  <tr><td>config-server</td><td>—</td><td>Central configuration (incl. <code>jwt.secret</code>). <b>Start first.</b></td><td>—</td></tr>
+  <tr><td>eureka-server</td><td>8761</td><td>Service discovery / registry</td><td>—</td></tr>
+  <tr><td>api-gateway</td><td><b>2004</b></td><td>Single entry point, JWT auth filter, routing, circuit breakers</td><td>all <code>/api/**</code></td></tr>
+  <tr><td>auth-service</td><td>—</td><td>Login, JWT, users, roles, password reset</td><td><code>/api/auth</code>, <code>/api/users</code>, <code>/api/roles</code></td></tr>
+  <tr><td>training-service</td><td>—</td><td>Trainees, trade courses, batches, enrolments</td><td><code>/api/trainees</code>, <code>/api/trade-courses</code>, <code>/api/batches</code>, <code>/api/enrollments</code></td></tr>
+  <tr><td>placement-service</td><td>—</td><td>Employers, vacancies, placements</td><td><code>/api/employers</code>, <code>/api/vacancies</code>, <code>/api/placements</code></td></tr>
+  <tr><td>assessment-service</td><td>8083</td><td>Trade tests, results, reassessment, online test questions/attempts, certificates</td><td><code>/api/trade-tests</code>, <code>/api/trade-test-results</code>, <code>/api/test-questions</code>, <code>/api/test-attempts</code>, <code>/api/reassessments</code>, <code>/api/assessors</code>, <code>/api/certificates</code></td></tr>
+  <tr><td>ojt-stipend-service</td><td>8085</td><td>OJT logs, attendance summaries, stipend disbursements</td><td><code>/api/ojt-logs</code>, <code>/api/attendance-summaries</code>, <code>/api/stipend-disbursements</code></td></tr>
+  <tr><td>platform-service</td><td>—</td><td>Notifications, audit logs, dashboard metrics</td><td><code>/api/notifications</code>, <code>/api/audit-logs</code>, <code>/api/dashboard</code></td></tr>
+</table>
+<p><b>Frontend stack:</b> React 19, React Router 7, Axios (single instance with JWT + refresh interceptor), Vite build, Oxlint. No component library — hand-rolled CSS.</p>
+
+<h2 id="run">3. How to run it</h2>
+<div class="box">
+  <b>Backend (in this order):</b>
+  <ol class="tight">
+    <li><code>config-server</code> → wait until UP (otherwise services can't resolve <code>jwt.secret</code> and fail to start).</li>
+    <li><code>eureka-server</code> (8761).</li>
+    <li><code>api-gateway</code> (2004).</li>
+    <li>Domain services: auth, training, placement, assessment, ojt-stipend, platform.</li>
+    <li>MySQL must be running; <code>ddl-auto=update</code> creates/updates tables. Seed data in <code>database/mysql/</code>.</li>
+  </ol>
+  <b>Frontend:</b> <code>npm install</code> → <code>npm run dev</code> → open <code>http://localhost:5173</code>. Gateway URL is in <code>.env</code> (<code>VITE_API_BASE_URL</code>).
+  <br><b>Rebuild note:</b> a code change only takes effect after the service is <i>recompiled and restarted</i> — restarting alone reuses stale <code>target/classes</code>.
+</div>
+
+<h2 id="roles">4. Roles &amp; access control</h2>
+<p class="sub">Exact role strings (case-sensitive): <code>Trainee</code>, <code>Employer</code>, <code>Assessor</code>, <code>PlacementOfficer</code>, <code>StipendAdmin</code>, <code>Admin</code>.</p>
+<table>
+  <tr><th>Role</th><th>Lands on</th><th>Can do</th></tr>
+  <tr><td><span class="tag role">Admin</span></td><td><code>/admin</code></td><td>Courses, Batches, Trainees, Enrolments, Employers, Vacancies, Results, Certificates, Audit Logs, Assessors, Users (create/delete)</td></tr>
+  <tr><td><span class="tag role">Trainee</span></td><td><code>/trainee</code></td><td>Progress, Courses, OJT logs, Results, Trade Tests, Stipend History, Certificates</td></tr>
+  <tr><td><span class="tag role">Employer</span></td><td><code>/employer</code></td><td>Confirm OJT logs, post Vacancies, view Roster &amp; Attendance; self-registers</td></tr>
+  <tr><td><span class="tag role">Assessor</span></td><td><code>/assessor</code></td><td>Schedule/conduct trade tests, enter &amp; declare results, author online tests, reassessments</td></tr>
+  <tr><td><span class="tag role">PlacementOfficer</span></td><td><code>/placement</code></td><td>Vacancy board, match trainees (placements), batches</td></tr>
+  <tr><td><span class="tag role">StipendAdmin</span></td><td><code>/stipend</code></td><td>Attendance review (compute/approve), stipend calculate/approve/disburse</td></tr>
+</table>
+<p class="sub">Enforced by <code>ProtectedRoute</code> (frontend) + JWT role claims (backend). Visiting a route your role can't access redirects you away.</p>
+
+<h2 id="lifecycle">5. The apprenticeship lifecycle</h2>
+<div class="box">
+  <b>Admin setup</b> → create Course → add Batch → create Trainees → Enrol them.<br>
+  <b>Employer</b> self-registers → posts a Vacancy.<br>
+  <b>Placement Officer</b> matches a trainee to the vacancy → a <b>Placement</b> is created (OJT begins).<br>
+  <b>Trainee</b> logs daily OJT → <b>Employer</b> confirms each log.<br>
+  <b>Stipend Admin</b> computes monthly Attendance from confirmed logs → approves → calculates &amp; disburses the Stipend.<br>
+  <b>Assessor</b> schedules a Trade Test → marks it Conducted → enters a mark per trainee → Declares results.<br>
+  <b>Fail/Absent</b> → Assessor schedules a Reassessment. <b>Pass</b> → <b>Admin</b> issues a Certificate → trainee views/downloads it.<br>
+  Throughout: <b>Notifications</b> to users and an <b>Audit Log</b> of key actions.
+</div>
+
+<h2 id="fe-foundation">6. Frontend — foundation pieces</h2>
+<table>
+  <tr><th>Piece</th><th>What it is</th><th>How it's used / how to use it</th></tr>
+  <tr><td><code>api/client.js</code></td><td>The single Axios instance pointed at the gateway.</td><td>Attaches the JWT to every request; on a 401 it silently refreshes the token once and retries; on unrecoverable failure it logs out. All API modules import it.</td></tr>
+  <tr><td><code>auth/AuthContext.jsx</code></td><td>App-wide auth state (current user, login, logout).</td><td><code>const {user, login, logout, isAuthenticated} = useAuth()</code>. Restores the session from storage on load.</td></tr>
+  <tr><td><code>auth/tokenStorage.js</code></td><td>Wrapper over localStorage for access/refresh tokens + user profile.</td><td>Central place tokens live; swap here to harden later.</td></tr>
+  <tr><td><code>auth/roles.js</code></td><td>Role constants + landing route per role.</td><td><code>ROLES.ADMIN</code>, <code>homePathForRole(role)</code>.</td></tr>
+  <tr><td><code>components/ProtectedRoute.jsx</code></td><td>Route guard.</td><td>Wrap routes with <code>&lt;ProtectedRoute allow={[ROLES.ADMIN]}/&gt;</code>; blocks/redirects unauthorised roles.</td></tr>
+  <tr><td><code>components/layout/AppShell.jsx</code></td><td>The authenticated frame (sidebar + header + content outlet).</td><td>All logged-in routes render inside it.</td></tr>
+  <tr><td><code>layout/Sidebar.jsx</code> + <code>navConfig.js</code></td><td>Role-based left navigation.</td><td>Menu items per role live in <code>navConfig.js</code>; edit there to change the menu.</td></tr>
+  <tr><td><code>layout/AppHeader.jsx</code>, <code>Breadcrumbs.jsx</code>, <code>UserMenu.jsx</code></td><td>Top bar: page title/breadcrumbs, notification bell, profile menu.</td><td>Rendered by AppShell; breadcrumb labels come from <code>navConfig</code>.</td></tr>
+  <tr><td><code>notifications/NotificationBell.jsx</code> + <code>NotificationContext.jsx</code></td><td>Unread-count poller + bell dropdown.</td><td>Polls every <code>VITE_NOTIFICATION_POLL_MS</code> (30s); click to read/dismiss.</td></tr>
+  <tr><td><code>toast/ToastContext.jsx</code></td><td>Transient success/error/info messages.</td><td><code>const toast = useToast(); toast.success('Saved')</code>.</td></tr>
+</table>
+
+<h2 id="fe-shared">7. Frontend — shared UI components</h2>
+<table>
+  <tr><th>Component</th><th>What it is</th><th>How to use it</th></tr>
+  <tr><td><code>ui/Modal.jsx</code></td><td>Base dialog (title, close, size).</td><td>Wrap any modal content; <code>size="sm|md|lg"</code>.</td></tr>
+  <tr><td><code>ui/ConfirmDialog.jsx</code></td><td>Confirm-before-destructive-action dialog.</td><td>Props: <code>title, message, confirmLabel, busy, onConfirm, onCancel</code>. Used for delete/approve/declare.</td></tr>
+  <tr><td><code>ui/SearchableSelect.jsx</code></td><td>Async searchable single-select.</td><td>Pass <code>fetchOptions(query)</code> → <code>[{value,label}]</code>; used for picking trainees, placements, etc.</td></tr>
+  <tr><td><code>placements/PlacementSelect.jsx</code> <span class="tag new">NEW</span></td><td>Placement picker by trainee/employer name.</td><td>Used in Compute Attendance &amp; Calculate Stipend so admins needn't know numeric Placement IDs.</td></tr>
+  <tr><td><code>ui/StatusBadge.jsx</code></td><td>Coloured status pill.</td><td><code>&lt;StatusBadge status="Active" tone="success"/&gt;</code>.</td></tr>
+  <tr><td><code>Spinner.jsx</code></td><td>Loading indicator (inline or block).</td><td>Shown during any async load/submit.</td></tr>
+  <tr><td><code>certificates/CertificateView.jsx</code> <span class="tag new">NEW</span></td><td>Minimal, printable certificate.</td><td>Opened from the <b>View</b> button on certificate lists; <b>Print / Save as PDF</b> outputs just the certificate.</td></tr>
+  <tr><td><code>results/ResultCard.jsx</code> / <code>ResultDetailModal.jsx</code></td><td>Printable trade-test result (outcome + marks).</td><td>Opened from Results lists; supports Export to PDF and (admin) Publish.</td></tr>
+  <tr><td><code>dashboard/*</code> (widgets, roleWidgets, useDashboard)</td><td>Role-specific dashboard tiles + metrics hook.</td><td>Auto-loads <code>/api/dashboard</code> with 5-min refresh; quick-action buttons deep-link into modules.</td></tr>
+</table>
+
+<div style="page-break-before:always"></div>
+<h2 id="fe-admin">8. Modules — <span class="tag role">Admin</span></h2>
+<table>
+  <tr><th>Page</th><th>What it is</th><th>How to use it</th></tr>
+  <tr><td>CourseManagementPage <code>/courses</code></td><td>CRUD for trade courses.</td><td><b>+ New Course</b> (name, trade code, sector, level, weeks split), Edit (incl. <b>Status</b> Active/Discontinued), Delete. Classroom + OJT weeks must equal total.</td></tr>
+  <tr><td>BatchListPage <code>/batches</code></td><td>Training batches (cohorts) for a course.</td><td>Create with code, dates, trainer ID, venue ID, capacity. Status lifecycle is one-way: <b>Upcoming → Active → Completed</b> (edit form offers only the legal next step).</td></tr>
+  <tr><td>TraineeListPage <code>/trainees</code></td><td>Trainee master records.</td><td>Create/edit trainee profile (name, DOB, gender, education, contact, emergency contact); links to a user account by <code>userID</code>.</td></tr>
+  <tr><td>EnrollmentListPage <code>/enrollments</code></td><td>Assigns a trainee to a course+batch.</td><td>Create enrolment; status flows Enrolled → OJTInProgress → AssessmentPending → Completed.</td></tr>
+  <tr><td>EmployerListPage <code>/employers</code></td><td>Employer companies.</td><td>Create/edit; status Active/Suspended/Deregistered (suspend/deregister actions).</td></tr>
+  <tr><td>VacancyBoardPage <code>/vacancies</code></td><td>All apprenticeship vacancies (shared with Placement Officer).</td><td>Browse/filter; "Match Trainee" opens the placement form.</td></tr>
+  <tr><td>ResultListPage <code>/results</code></td><td>All trade-test results.</td><td>View result detail; publish draft results.</td></tr>
+  <tr><td>CertificateListPage <code>/certificates</code></td><td>Issue &amp; manage certificates.</td><td><b>+ Generate Certificate</b> (only for trainees with a published Pass), <b>View</b> (styled printable), <b>Download</b> PDF, <b>Revoke</b>.</td></tr>
+  <tr><td>AuditLogPage <code>/audit-logs</code></td><td>System action trail.</td><td>Filter by user, module, action, date.</td></tr>
+  <tr><td>AssessorListPage <code>/assessors</code></td><td>Directory of assessor accounts.</td><td>Reference for scheduling tests.</td></tr>
+  <tr><td>UserManagementPage <code>/users</code></td><td>Login accounts.</td><td><b>+ Add User</b> (any role); <b>Delete</b> a user <span class="tag new">NEW</span> (your own row shows "You"; last active admin is protected).</td></tr>
+</table>
+
+<h2 id="fe-trainee">9. Modules — <span class="tag role">Trainee</span></h2>
+<table>
+  <tr><th>Page</th><th>What it is</th><th>How to use it</th></tr>
+  <tr><td>DashboardPage <code>/trainee</code></td><td>Personal overview.</td><td>Metric tiles + quick links.</td></tr>
+  <tr><td>TraineeProgressPage <code>/trainee/progress</code> <span class="tag new">reworked</span></td><td>Course enrolment status + trade-test outcomes.</td><td>Shows your published results (marks, Pass/Fail, reassessment flag) for the enrolled course.</td></tr>
+  <tr><td>TraineeCoursesPage <code>/trainee/courses</code></td><td>Your courses + learning content.</td><td>Open a course to see its video/details.</td></tr>
+  <tr><td>TraineeOjtLogPage <code>/trainee/ojt-logs</code></td><td>Submit &amp; track daily OJT logs.</td><td><b>+ Submit Log</b> (date, tasks 10–1000 chars, hours 0–24). Rejected logs can be edited &amp; resubmitted.</td></tr>
+  <tr><td>TraineeResultsPage <code>/trainee/results</code></td><td>Published trade-test results.</td><td>Tap a result for the printable detail.</td></tr>
+  <tr><td>TraineeTestListPage / TraineeTestAttemptPage <code>/trainee/tests</code></td><td>Online trade tests (MCQ + coding).</td><td>Start Test → answer → Submit. MCQ auto-scored; coding graded by the assessor.</td></tr>
+  <tr><td>TraineeStipendPage <code>/trainee/stipends</code> <span class="tag new">NEW real page</span></td><td>Your monthly stipend history.</td><td>Read-only table: month, attendance %, amount, status, total disbursed.</td></tr>
+  <tr><td>TraineeCertificatesPage <code>/trainee/certificates</code></td><td>Your certificates.</td><td><b>View</b> (styled) or <b>Download PDF</b>.</td></tr>
+</table>
+
+<h2 id="fe-employer">10. Modules — <span class="tag role">Employer</span></h2>
+<table>
+  <tr><th>Page</th><th>What it is</th><th>How to use it</th></tr>
+  <tr><td>RegisterPage <code>/register</code> <span class="tag new">employer self-register</span></td><td>Public sign-up (Employer only).</td><td>Fills company profile + login in one form → creates the company and a linked Employer account.</td></tr>
+  <tr><td>SupervisorOjtLogPage <code>/employer/ojt-logs</code></td><td>Confirm/reject trainees' OJT logs.</td><td>Confirm (→ SupervisorConfirmed) or Reject with a reason; bulk-approve supported. <b>Only confirmed logs count toward attendance.</b></td></tr>
+  <tr><td>EmployerVacancyPage <code>/employer/vacancies</code></td><td>Post &amp; track your vacancies.</td><td><b>+ Post Vacancy</b> (trade, count, stipend). Select your company first if not auto-resolved.</td></tr>
+  <tr><td>EmployerRosterPage <code>/employer/roster</code></td><td>Your placed apprentices.</td><td>Read-only list.</td></tr>
+  <tr><td>EmployerAttendancePage <code>/employer/attendance-summary</code></td><td>Monthly attendance view.</td><td>Read-only summaries.</td></tr>
+</table>
+
+<h2 id="fe-assessor">11. Modules — <span class="tag role">Assessor</span></h2>
+<table>
+  <tr><th>Page</th><th>What it is</th><th>How to use it</th></tr>
+  <tr><td>AssessorTestListPage <code>/assessor/tests</code></td><td>Trade tests you assess.</td><td><b>+ Schedule Trade Test</b> (course, batch, date, venue). Row actions: Questions, Enter Results.</td></tr>
+  <tr><td>AssessmentEntryPage <code>/assessor/tests/:id</code> <span class="tag new">reworked</span></td><td>Record results per trainee.</td><td>Mark <b>Conducted</b> → enter a <b>mark /100</b> per trainee (blank = Absent): <b>≥60 Pass, &lt;60 Fail, blank Absent</b> → <b>Submit</b> → <b>Declare Results</b> to publish.</td></tr>
+  <tr><td>TestQuestionsPage <code>/assessor/tests/:id/questions</code></td><td>Author online test paper + grade submissions.</td><td>Add MCQ/coding questions; Submissions tab to review &amp; grade coding answers.</td></tr>
+  <tr><td>ReassessmentTrackerPage <code>/assessor/reassessments</code></td><td>Failed/Absent trainees needing another attempt.</td><td>Schedule a reassessment (date ≥ 7 days after original, max 3 attempts).</td></tr>
+</table>
+
+<h2 id="fe-placement">12. Modules — <span class="tag role">Placement Officer</span></h2>
+<table>
+  <tr><th>Page</th><th>What it is</th><th>How to use it</th></tr>
+  <tr><td>VacancyBoardPage <code>/vacancies</code></td><td>Open vacancies across employers.</td><td>Filter, then <b>Match Trainee</b> to create a placement.</td></tr>
+  <tr><td>PlacementListPage <code>/placements</code></td><td>Track placements.</td><td>View detail; update status (Active/Completed/Terminated).</td></tr>
+  <tr><td>BatchListPage <code>/batches</code></td><td>Batches (shared with Admin).</td><td>Reference for matching.</td></tr>
+</table>
+
+<h2 id="fe-stipend">13. Modules — <span class="tag role">Stipend Admin</span></h2>
+<table>
+  <tr><th>Page</th><th>What it is</th><th>How to use it</th></tr>
+  <tr><td>AttendanceListPage <code>/attendance</code></td><td>Monthly OJT attendance summaries.</td><td><b>Compute Attendance</b> (pick placement, month, year) → counts confirmed logs vs working days (default 22). <b>Recompute</b> <span class="tag new">NEW</span> to refresh after more logs are confirmed; <b>Approve</b> (only approved feed stipends). ≥80% = stipend-eligible.</td></tr>
+  <tr><td>StipendListPage <code>/stipends</code></td><td>Stipend disbursements.</td><td><b>Calculate</b> (pick placement, month, year — needs an <i>approved</i> attendance summary) → <b>Approve</b> → <b>Mark Disbursed</b>. &lt;80% attendance → Withheld (₹0).</td></tr>
+</table>
+
+<h2 id="api">14. API layer (frontend → backend)</h2>
+<p class="sub">One module per domain in <code>src/api/</code>; each returns <code>response.data</code>. Highlights:</p>
+<ul class="tight">
+  <li><code>auth.js</code> — <code>registerEmployer</code>, forgot/reset password. <code>users.js</code> — create/list/get, <code>deleteUser</code>, <code>deleteMyAccount</code>, <code>listAssessors</code>.</li>
+  <li><code>courses.js</code>, <code>batches.js</code>, <code>trainees.js</code>, <code>enrollments.js</code> — training-service CRUD.</li>
+  <li><code>employers.js</code>, <code>vacancies.js</code>, <code>placements.js</code> — placement-service.</li>
+  <li><code>assessment.js</code> — trade tests, <code>enterTradeTestResults</code> (new marks entry), compute/publish, reassessments, assessor availability. <code>certificates.js</code>, <code>testQuestions.js</code>.</li>
+  <li><code>ojtLogs.js</code>, <code>attendance.js</code> (incl. <code>recomputeAttendance</code>), <code>stipend.js</code>.</li>
+  <li><code>notifications.js</code>, <code>auditLogs.js</code>.</li>
+</ul>
+
+<h2 id="services">15. Backend services &amp; key endpoints</h2>
+<table>
+  <tr><th>Area</th><th>Key endpoints (via gateway :2004)</th></tr>
+  <tr><td>Auth / Users</td><td><code>POST /api/auth/login</code>, <code>/refresh</code>, <code>/register-employer</code> · <code>GET/POST /api/users</code>, <code>DELETE /api/users/{id}</code>, <code>DELETE /api/users/me</code>, <code>GET /api/users/assessors</code></td></tr>
+  <tr><td>Training</td><td><code>/api/trade-courses</code>, <code>/api/batches</code> (+ <code>PATCH /{id}/status</code>), <code>/api/trainees</code>, <code>/api/enrollments</code></td></tr>
+  <tr><td>Placement</td><td><code>/api/employers</code>, <code>/api/vacancies</code>, <code>/api/placements</code></td></tr>
+  <tr><td>Assessment</td><td><code>/api/trade-tests</code>, <code>POST /api/trade-test-results/enter</code>, <code>PUT /bulk-publish</code>, <code>/api/reassessments</code>, <code>/api/certificates</code> (+ <code>/generate</code>, <code>/{id}/revoke</code>, <code>/{id}/download</code>)</td></tr>
+  <tr><td>OJT / Stipend</td><td><code>/api/ojt-logs</code> (+ <code>/{id}/approve|reject</code>), <code>/api/attendance-summaries</code> (+ <code>/compute</code>, <code>/{id}/approve|recompute</code>), <code>/api/stipend-disbursements</code> (+ <code>/calculate</code>, <code>/{id}/approve|disburse</code>)</td></tr>
+  <tr><td>Platform</td><td><code>/api/notifications</code>, <code>/api/audit-logs</code>, <code>/api/dashboard</code></td></tr>
+</table>
+
+<h2 id="changes">16. Notable design points</h2>
+<ul class="tight">
+  <li><b>Assessment is mark-based:</b> the assessor enters one mark per trainee; the system derives Pass (≥60) / Fail / Absent. (Competency-unit grading was removed from the flow.)</li>
+  <li><b>Two-step results:</b> <i>Submit</i> saves as Draft; <i>Declare</i> publishes to trainees. Only published results are visible to trainees and feed certificate eligibility.</li>
+  <li><b>Attendance is a snapshot:</b> computed on demand from <i>confirmed</i> OJT logs; use <b>Recompute</b> after more logs are confirmed; <b>approved</b> summaries feed stipends.</li>
+  <li><b>Certificates:</b> issued manually by an admin, but only for a trainee with a published Pass result; viewable as a styled printable page or the backend PDF.</li>
+  <li><b>Security:</b> gateway validates JWT and forwards identity headers; each service re-validates. Token auto-refresh on the frontend.</li>
+</ul>
+
+<p class="sub" style="margin-top:22px">Generated as a component-level reference for the ApprenticeTrack platform. Pair this with <b>ApprenticeTrack-Manual-Test-Cases.html</b> for the end-to-end test suite.</p>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApprenticeTrack — Manual Test Cases (Full Lifecycle)</title>
+<style>
+  :root { --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --brand:#1d4ed8; --bg:#f8fafc; --code:#0f172a;
+          --g:#065f46; --gbg:#ecfdf5; --r:#991b1b; --rbg:#fef2f2; --a:#92400e; --abg:#fef3c7; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { font-family:"Segoe UI",Arial,sans-serif; color:var(--ink); margin:0; font-size:12.5px; line-height:1.5; }
+  .page { max-width:1120px; margin:0 auto; padding:26px 30px; }
+  h1 { font-size:26px; color:var(--brand); margin:0 0 4px; }
+  h2 { font-size:18px; margin:30px 0 8px; padding-bottom:5px; border-bottom:2px solid var(--brand); color:#0f172a; }
+  h3 { font-size:14px; margin:16px 0 6px; }
+  p.sub { color:var(--muted); margin:2px 0; }
+  code { background:#f1f5f9; padding:1px 5px; border-radius:4px; font-family:Consolas,monospace; font-size:11.5px; color:var(--code); }
+  table { width:100%; border-collapse:collapse; margin:8px 0; }
+  th,td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; font-size:11.5px; }
+  th { background:var(--bg); text-transform:uppercase; letter-spacing:.03em; font-size:10.5px; color:var(--muted); }
+  .tc th { background:#eef2ff; }
+  .tc td:first-child { white-space:nowrap; font-weight:700; color:var(--brand); }
+  .role { display:inline-block; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:600; background:#eef2ff; color:#3730a3; }
+  .expect { color:var(--g); font-weight:600; }
+  .neg { color:var(--r); font-weight:600; }
+  .box { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin:8px 0; }
+  .box.warn { background:var(--abg); border-color:#fde68a; }
+  ul.tight { margin:5px 0; padding-left:18px; } ul.tight li { margin:3px 0; }
+  .status-col { width:64px; text-align:center; color:var(--muted); }
+  nav.toc a { color:var(--brand); text-decoration:none; margin-right:14px; }
+  @media print { h2{page-break-after:avoid;} tr{page-break-inside:avoid;} .tc{page-break-inside:auto;} }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>ApprenticeTrack — Manual Test Cases</h1>
+<p class="sub">End-to-end, lifecycle-spanning test suite built around one realistic scenario. Execute top-to-bottom; later phases depend on earlier ones.</p>
+<p class="sub">Frontend <code>http://localhost:5173</code> · Gateway <code>http://localhost:2004</code>. Mark each case Pass/Fail in the last column.</p>
+
+<h2 id="setup">0. Environment &amp; prerequisites</h2>
+<div class="box">
+  <b>Start order:</b> config-server → eureka (8761) → api-gateway (2004) → auth, training, placement, assessment, ojt-stipend, platform → MySQL running. Frontend: <code>npm run dev</code>.
+  <br><b>Config for easy stipend testing (optional):</b> set <code>attendance.working-days-per-month=2</code> in ojt-stipend config, so 2 confirmed OJT logs = 100% attendance.
+  <br><b>Reminder:</b> after any backend code change, the service must be <i>recompiled</i> (not just restarted) or it runs stale code.
+</div>
+
+<h3>Test accounts (create the internal ones as Admin; seed one Admin via SQL)</h3>
+<table>
+  <tr><th>Role</th><th>Name</th><th>Login email</th><th>Notes</th></tr>
+  <tr><td><span class="role">Admin</span></td><td>System Admin</td><td>admin@track.test</td><td>Seeded/bootstrap</td></tr>
+  <tr><td><span class="role">Employer</span></td><td>Priya Sharma</td><td>priya@acme.test</td><td>Self-registers (Acme Manufacturing)</td></tr>
+  <tr><td><span class="role">Trainee</span></td><td>Ravi Kumar</td><td>ravi@track.test</td><td>Created by Admin; login name must match nothing special</td></tr>
+  <tr><td><span class="role">Assessor</span></td><td>Anil Mehta</td><td>anil@track.test</td><td>Created by Admin</td></tr>
+  <tr><td><span class="role">PlacementOfficer</span></td><td>Sunita Rao</td><td>sunita@track.test</td><td>Created by Admin</td></tr>
+  <tr><td><span class="role">StipendAdmin</span></td><td>Vikram Iyer</td><td>vikram@track.test</td><td>Created by Admin</td></tr>
+</table>
+
+<h3>The scenario</h3>
+<p class="sub">Acme Manufacturing needs welders. The institute runs a <b>"Welding Technician — Level 2"</b> course, batch <b>WELD-2026-A</b>. Ravi Kumar enrols, is placed at Acme for OJT, logs his work, earns a stipend, sits the trade test, and — on passing — receives a certificate. We also test a failing trainee who needs a reassessment.</p>
+
+<h2 id="auth">1. Authentication &amp; access control</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-01</td><td>—</td><td>Open app while logged out; hit <code>/admin</code> directly.</td><td>—</td><td class="expect">Redirected to <code>/login</code>.</td><td></td></tr>
+  <tr><td>TC-02</td><td>Admin</td><td>Login.</td><td>admin@track.test</td><td class="expect">Lands on <code>/admin</code>; sidebar shows admin menu.</td><td></td></tr>
+  <tr><td>TC-03</td><td>Admin</td><td>While logged in as Admin, type <code>/trainee/ojt-logs</code>.</td><td>—</td><td class="expect">Redirected away (role isolation).</td><td></td></tr>
+  <tr><td>TC-04</td><td>—</td><td>Login with wrong password.</td><td>admin@track.test / bad</td><td class="neg">401; friendly "invalid email or password".</td><td></td></tr>
+  <tr><td>TC-05</td><td>—</td><td>Let the access token expire, then act.</td><td>—</td><td class="expect">Silent refresh + retry; if refresh gone → redirect to <code>/login?reason=session-expired</code>.</td><td></td></tr>
+</table>
+
+<h2 id="admin-setup">2. Admin setup (course → batch → trainee → enrolment)</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-06</td><td>Admin</td><td>Users → + Add User → create the Assessor, PlacementOfficer, StipendAdmin, and Trainee accounts.</td><td>See accounts table</td><td class="expect">Each created with a User ID; role correct.</td><td></td></tr>
+  <tr><td>TC-07</td><td>Admin</td><td>Courses → + New Course.</td><td>Welding Technician — Level 2, code <code>WELD2</code>, sector Manufacturing, Level2, total 24w, classroom 8, OJT 16</td><td class="expect">Created (Active); classroom+OJT = total enforced.</td><td></td></tr>
+  <tr><td>TC-08</td><td>Admin</td><td>Courses → Edit the course → change Status.</td><td>Status = Discontinued, then back to Active</td><td class="expect">Saves without error (status field present). <i>(Regression: edit used to 400.)</i></td><td></td></tr>
+  <tr><td>TC-09</td><td>Admin</td><td>Batches → + New Batch.</td><td>Code WELD-2026-A, course = above, start = <b>today</b>, end = +24w, trainer ID 1, venue 1, capacity 20</td><td class="expect">Created as <b>Upcoming</b>; start date = today accepted.</td><td></td></tr>
+  <tr><td>TC-10</td><td>Admin</td><td>Trainees → + New Trainee for Ravi (link to Ravi's userID).</td><td>Ravi Kumar, DOB, Male, phone 9xxxxxxxxx</td><td class="expect">Trainee record created with a Trainee ID.</td><td></td></tr>
+  <tr><td>TC-11</td><td>Admin</td><td>Enrollments → + New → enrol Ravi into the course + batch.</td><td>Ravi, WELD2, WELD-2026-A</td><td class="expect">Enrolment created (status Enrolled).</td><td></td></tr>
+  <tr><td>TC-12</td><td>Admin</td><td>Batches → Edit WELD-2026-A → Status.</td><td>Advance to Active</td><td class="expect">Dropdown offers only "Active"; saved. Completed→ then only "Completed" next.</td><td></td></tr>
+</table>
+
+<h2 id="employer">3. Employer onboarding &amp; vacancy</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-13</td><td>Employer</td><td>Logout → <code>/register</code> → fill company + account → Create Employer Account.</td><td>Acme Manufacturing, Manufacturing, address, Priya Sharma, capacity 10; priya@acme.test / password</td><td class="expect">"Registration successful"; can now log in as Priya. Company + linked Employer login created.</td><td></td></tr>
+  <tr><td>TC-14</td><td>Employer</td><td>Login as Priya → Vacancies → + Post Vacancy.</td><td>Trade "Welder", count 2, stipend 12000</td><td class="expect">Vacancy posted (status Open) under Acme.</td><td></td></tr>
+  <tr><td>TC-15</td><td>Employer</td><td>Confirm your company is auto-selected (or select it) before posting.</td><td>—</td><td class="expect">Post button enabled once a company is selected.</td><td></td></tr>
+</table>
+
+<h2 id="placement">4. Placement (matching → OJT begins)</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-16</td><td>PlacementOfficer</td><td>Login as Sunita → Vacancy Board → find Acme's Welder vacancy → Match Trainee.</td><td>Trainee Ravi; supervisor name <b>Priya Sharma</b>, phone <code>9xxxxxxxxx</code></td><td class="expect">Placement created (status Active). <b>Set supervisor name = the employer login's name so the employer can confirm logs.</b></td><td></td></tr>
+  <tr><td>TC-17</td><td>PlacementOfficer</td><td>Placements → open the placement.</td><td>—</td><td class="expect">Shows trainee, employer, supervisor, date, Active.</td><td></td></tr>
+</table>
+
+<h2 id="ojt">5. OJT logging &amp; confirmation</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-18</td><td>Trainee</td><td>Login as Ravi → OJT Logs → + Submit Log (repeat for 2 dates).</td><td>Date today &amp; yesterday; tasks "Practised MIG welding on mild steel plates"; hours 8</td><td class="expect">Each saved as <b>Submitted</b>.</td><td></td></tr>
+  <tr><td>TC-19</td><td>Trainee</td><td>Submit a log with 5-char task text.</td><td>tasks "weld"</td><td class="neg">Blocked: "at least 10 characters".</td><td></td></tr>
+  <tr><td>TC-20</td><td>Employer</td><td>Login as Priya → OJT Confirmations → Confirm both of Ravi's logs.</td><td>—</td><td class="expect">Status → <b>SupervisorConfirmed</b>. <i>(If "not the supervisor" 403: the placement's supervisor name ≠ Priya's login name — fix TC-16.)</i></td><td></td></tr>
+  <tr><td>TC-21</td><td>Employer</td><td>Reject a third log with a reason.</td><td>reason "Insufficient detail"</td><td class="expect">Status → Rejected; Ravi sees the reason and can Edit &amp; Resubmit.</td><td></td></tr>
+</table>
+
+<h2 id="attendance">6. Attendance &amp; stipend</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-22</td><td>StipendAdmin</td><td>Login as Vikram → Attendance Review → Compute Attendance → <b>pick the placement</b> (search by Ravi/Acme), month, year.</td><td>current month/year</td><td class="expect">Row created (Computed); Days Attended = confirmed logs; % vs working days; ≥80% → Eligible ✓.</td><td></td></tr>
+  <tr><td>TC-23</td><td>StipendAdmin</td><td>Confirm one more OJT log (as Employer), return, click <b>Recompute</b> on the row.</td><td>—</td><td class="expect">Days Attended &amp; % increase to reflect the new confirmed log.</td><td></td></tr>
+  <tr><td>TC-24</td><td>StipendAdmin</td><td>Re-run Compute for the same placement/month.</td><td>—</td><td class="neg">"Already computed — use Recompute" (409).</td><td></td></tr>
+  <tr><td>TC-25</td><td>StipendAdmin</td><td>Select the Computed row → Approve.</td><td>—</td><td class="expect">Status → <b>Approved</b>.</td><td></td></tr>
+  <tr><td>TC-26</td><td>StipendAdmin</td><td>Stipends → Calculate → pick the placement, same month/year.</td><td>—</td><td class="expect">Disbursement created: ≥80% → Pending with amount (prorated, full at 100%); &lt;80% → Withheld ₹0.</td><td></td></tr>
+  <tr><td>TC-27</td><td>StipendAdmin</td><td>Calculate before approving attendance.</td><td>a month with no approved summary</td><td class="neg">Rejected: "No approved attendance summary".</td><td></td></tr>
+  <tr><td>TC-28</td><td>StipendAdmin</td><td>Approve → Mark Disbursed.</td><td>—</td><td class="expect">Pending → Approved → Disbursed.</td><td></td></tr>
+  <tr><td>TC-29</td><td>Trainee</td><td>Login as Ravi → Stipend History.</td><td>—</td><td class="expect">The disbursement shows (month, %, amount, status); "Total disbursed" reflects paid amounts.</td><td></td></tr>
+</table>
+
+<h2 id="assessment">7. Trade test &amp; results (the pass path)</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-30</td><td>Assessor</td><td>Login as Anil → Trade Tests → + Schedule Trade Test.</td><td>course WELD2, batch WELD-2026-A, future date, venue 1</td><td class="expect">Test created (Scheduled) and appears in the list.</td><td></td></tr>
+  <tr><td>TC-31</td><td>Assessor</td><td>Open the test → Mark as Conducted.</td><td>—</td><td class="expect">Status → Conducted; marks fields become editable.</td><td></td></tr>
+  <tr><td>TC-32</td><td>Assessor</td><td>Enter a mark for Ravi.</td><td><b>78</b> /100</td><td class="expect">Outcome preview shows <b>Pass</b> (≥60).</td><td></td></tr>
+  <tr><td>TC-33</td><td>Assessor</td><td>Enter <b>120</b> then blank.</td><td>—</td><td class="neg">120 flagged "0–100 or blank"; blank shows <b>Absent</b>.</td><td></td></tr>
+  <tr><td>TC-34</td><td>Assessor</td><td>Submit Results.</td><td>—</td><td class="expect">"Results saved"; rows now show Draft status.</td><td></td></tr>
+  <tr><td>TC-35</td><td>Assessor</td><td>Declare Results → confirm.</td><td>—</td><td class="expect">Published; test → ResultsDeclared; trainee notified. <b>(Results only reach trainees after Declare.)</b></td><td></td></tr>
+  <tr><td>TC-36</td><td>Trainee</td><td>Login as Ravi → My Results (and My Progress).</td><td>—</td><td class="expect">Shows the published result: mark 78, outcome <b>Pass</b>.</td><td></td></tr>
+</table>
+
+<h2 id="reassessment">8. The fail path &amp; reassessment</h2>
+<p class="sub">Use a second enrolled trainee (e.g. "Meena Das") in the same batch for this.</p>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-37</td><td>Assessor</td><td>On the same test, enter a failing mark for Meena and leave a third trainee blank; Submit + Declare.</td><td>Meena <b>45</b>; third blank</td><td class="expect">Meena → <b>Fail</b>, third → <b>Absent</b>; both flagged reassessment-required.</td><td></td></tr>
+  <tr><td>TC-38</td><td>Assessor</td><td>Reassessment Tracker.</td><td>—</td><td class="expect">Meena (Fail) and the Absent trainee both appear as candidates.</td><td></td></tr>
+  <tr><td>TC-39</td><td>Assessor</td><td>Schedule Reassessment for Meena.</td><td>date ≥ 7 days after original, assessor, venue</td><td class="expect">"Reassessment scheduled"; a new linked test is created (attempt 1 of 3).</td><td></td></tr>
+  <tr><td>TC-40</td><td>Assessor</td><td>Try to schedule with a date &lt; 7 days after original.</td><td>original + 2 days</td><td class="neg">Rejected: cooling-period message.</td><td></td></tr>
+  <tr><td>TC-41</td><td>Assessor</td><td>Conduct the reassessment test → enter a passing mark for Meena → Submit → Declare.</td><td>Meena <b>65</b></td><td class="expect">Meena now Pass on the reassessment; she drops off the tracker; enrolment completion triggered.</td><td></td></tr>
+</table>
+
+<h2 id="certificate">9. Certificate issuance</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-42</td><td>Admin</td><td>Certificates → + Generate Certificate → pick Ravi + the course.</td><td>Ravi, WELD2</td><td class="expect">Certificate issued (<code>CERT-WELD2-2026-0001</code>); Ravi notified.</td><td></td></tr>
+  <tr><td>TC-43</td><td>Admin</td><td>Try to generate a certificate for a trainee with no published Pass.</td><td>a failed trainee</td><td class="neg">Rejected: "no published passing result".</td><td></td></tr>
+  <tr><td>TC-44</td><td>Admin</td><td>Try to generate a duplicate for Ravi + same course.</td><td>—</td><td class="neg">Rejected: duplicate certificate.</td><td></td></tr>
+  <tr><td>TC-45</td><td>Admin</td><td>Certificates → View on Ravi's certificate.</td><td>—</td><td class="expect">Styled certificate opens; <b>Print / Save as PDF</b> outputs just the certificate.</td><td></td></tr>
+  <tr><td>TC-46</td><td>Trainee</td><td>Login as Ravi → My Certificates → View + Download PDF.</td><td>—</td><td class="expect">Certificate visible; View shows styled version; Download gives the PDF.</td><td></td></tr>
+  <tr><td>TC-47</td><td>Admin</td><td>Revoke Ravi's certificate with a reason.</td><td>reason "Issued in error"</td><td class="expect">Status → Revoked; download disabled; revoked watermark/note shown.</td><td></td></tr>
+</table>
+
+<h2 id="online-test">10. Online trade test (optional feature)</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-48</td><td>Assessor</td><td>Test → Questions → add one Multiple Choice (mark the correct option) + one Coding question.</td><td>2–4 options; language Java</td><td class="expect">Both appear with total marks; edit/delete work.</td><td></td></tr>
+  <tr><td>TC-49</td><td>Trainee</td><td>Trade Tests → Start Test → answer MCQ + coding → Submit.</td><td>—</td><td class="expect">Read-only summary; MCQ auto-scored; coding "awaiting review".</td><td></td></tr>
+  <tr><td>TC-50</td><td>Assessor</td><td>Questions → Submissions → Review &amp; Grade the coding answer.</td><td>marks within max</td><td class="expect">Status → Graded; total populated.</td><td></td></tr>
+</table>
+
+<h2 id="user-admin">11. User lifecycle &amp; account deletion</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Role</th><th>Steps</th><th>Test data</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-51</td><td>Admin</td><td>Users → your own row.</td><td>—</td><td class="expect">Shows "You" instead of a Delete button (can't self-delete from admin list).</td><td></td></tr>
+  <tr><td>TC-52</td><td>Admin</td><td>Users → Delete a disposable test user → confirm.</td><td>a throwaway account</td><td class="expect">User removed from the list.</td><td></td></tr>
+  <tr><td>TC-53</td><td>Any</td><td>Profile → Danger zone → Delete My Account → confirm.</td><td>a throwaway account's own login</td><td class="expect">Account deleted; signed out to <code>/login</code>.</td><td></td></tr>
+  <tr><td>TC-54</td><td>Admin</td><td>Try to delete the last active Admin.</td><td>—</td><td class="neg">Blocked (409) "cannot delete the last active administrator".</td><td></td></tr>
+</table>
+
+<h2 id="crosscut">12. Cross-cutting checks</h2>
+<table class="tc">
+  <tr><th>ID</th><th>Area</th><th>Steps</th><th>Expected result</th><th class="status-col">P/F</th></tr>
+  <tr><td>TC-55</td><td>Notifications</td><td>After a result is declared / stipend disbursed / certificate issued, open the trainee's bell + <code>/notifications</code>.</td><td class="expect">Relevant notification present; unread count updates; mark-read/dismiss work.</td><td></td></tr>
+  <tr><td>TC-56</td><td>Audit</td><td>Admin → Audit Logs.</td><td class="expect">Key actions (result published, stipend, certificate) are recorded; filters work.</td><td></td></tr>
+  <tr><td>TC-57</td><td>Dashboards</td><td>Open each role's dashboard.</td><td class="expect">Metric tiles load; quick-action buttons navigate to the right module.</td><td></td></tr>
+  <tr><td>TC-58</td><td>Empty/error states</td><td>Open a list with no data / stop a service and open a page.</td><td class="expect">Friendly empty message or error + Retry (no blank screen/crash).</td><td></td></tr>
+  <tr><td>TC-59</td><td>Pagination/filters</td><td>On any list (Trainees, Stipends, Certificates…), page and filter.</td><td class="expect">Results update; page indicator correct.</td><td></td></tr>
+  <tr><td>TC-60</td><td>Breadcrumbs</td><td>Navigate nested pages (test → results, test → questions).</td><td class="expect">Breadcrumbs reflect the location.</td><td></td></tr>
+</table>
+
+<div class="box warn">
+  <b>Common gotchas while testing</b>
+  <ul class="tight">
+    <li><b>Trainee sees no results?</b> The assessor must click <b>Declare</b> (not just Submit) — only published results are visible.</li>
+    <li><b>Employer can't confirm OJT ("not the supervisor")?</b> The placement's <b>Supervisor Name</b> must equal the employer's login name.</li>
+    <li><b>Attendance not updating?</b> It's a snapshot — <b>Recompute</b> after confirming more logs; you can't recompute an <i>approved</i> summary.</li>
+    <li><b>Backend change not taking effect?</b> Recompile (not just restart) the service; ensure config-server is up first.</li>
+    <li><b>Can't reach 100% attendance easily?</b> Lower <code>attendance.working-days-per-month</code> for testing.</li>
+  </ul>
+</div>
+
+<p class="sub" style="margin-top:20px">Execute TC-01 → TC-60 in order for a full lifecycle pass. Pair with <b>ApprenticeTrack-Project-Guide.html</b> for what each screen/component does.</p>
+
+</div>
+</body>
+</html>
